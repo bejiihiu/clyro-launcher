@@ -1,0 +1,119 @@
+schema_version = 1
+id = "com.example.full"
+name = "Full Feature Pack"
+version = "2.0.0"
+summary = "Exercises every source and side variant"
+description = """
+A pack that exists so the model is tested against every supported source kind,
+an explicit environment matrix, both override scopes, custom channels and every
+optional metadata field.
+"""
+authors = ["Example Author", "Second Author"]
+license = "MIT OR Apache-2.0"
+requires = [
+    "sides.optional",
+    "sources.git",
+    "sources.artifact_store",
+    "sources.embedded",
+]
+
+[links]
+homepage = "https://example.org/full"
+source = "https://example.org/full.git"
+issues = "https://example.org/full/issues"
+
+[game]
+id = "minecraft"
+version = "1.21.1"
+
+[loader]
+type = "fabric"
+version = "0.16.9"
+
+[java]
+major = 21
+minimum_major = 21
+
+[distribution]
+default_channel = "beta"
+allow_fork = true
+
+[overrides]
+common = "overrides/common"
+client = "overrides/client"
+server = "overrides/server"
+
+[[dependencies]]
+id = "modrinth-mod"
+type = "mod"
+provider = "modrinth"
+project_id = "AANobbMI"
+version = ">=0.5.11"
+target = "mods/modrinth-mod.jar"
+side = "client"
+required = true
+
+[[dependencies]]
+id = "curse-mod"
+type = "mod"
+provider = "curseforge"
+project_id = "394468"
+version = "5012312"
+target = "mods/curse-mod.jar"
+side = "both"
+required = true
+
+[[dependencies]]
+id = "embedded-lib"
+type = "mod"
+source = "embedded"
+path = "objects/sha256/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+target = "mods/embedded-lib.jar"
+side = "both"
+required = true
+
+[[dependencies]]
+id = "repo-config"
+type = "config"
+source = "repository"
+path = "overrides/common/config/repo.json"
+target = "config/repo.json"
+side = "both"
+required = false
+
+[[dependencies]]
+id = "direct-shader"
+type = "shaderpack"
+source = "direct"
+url = "https://cdn.example.org/shader.zip"
+target = "shaderpacks/shader.zip"
+side = "client"
+relation = "optional"
+
+[[dependencies]]
+id = "git-datapack"
+type = "datapack"
+source = "git"
+repository = "https://example.org/datapacks.git"
+commit = "0123456789abcdef0123456789abcdef01234567"
+path = "packs/example.zip"
+target = "datapacks/example.zip"
+side = "server"
+required = true
+
+[[dependencies]]
+id = "store-resourcepack"
+type = "resourcepack"
+source = "artifact_store"
+store = "r2"
+object = "packs/resourcepack.zip"
+target = "resourcepacks/resourcepack.zip"
+side = "client"
+required = false
+
+[[dependencies]]
+id = "conflicting-optimizer"
+type = "mod"
+provider = "modrinth"
+project_id = "optifine-alike"
+relation = "incompatible"

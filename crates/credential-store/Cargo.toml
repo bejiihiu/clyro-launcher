@@ -1,0 +1,23 @@
+[package]
+name = "credential-store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "OS credential-store backed secret storage for OAuth tokens and API keys"
+publish = false
+
+[dependencies]
+async-trait.workspace = true
+keyring.workspace = true
+launcher-utils = { path = "../launcher-utils" }
+secrecy.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+keyring-core = "1.1.0"
+tempfile.workspace = true

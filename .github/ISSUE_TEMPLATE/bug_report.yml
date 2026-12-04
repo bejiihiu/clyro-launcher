@@ -1,0 +1,94 @@
+name: Bug report
+description: Report a reproducible problem with the launcher, an install, or a pack.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please search existing issues first.
+
+        Do not include account tokens, session cookies, passwords or personal world
+        data. Redact paths and names that identify you. Security issues belong in the
+        private reporting flow described in SECURITY.md, not here.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened
+      description: A clear description of the problem.
+      placeholder: After updating a pack, the instance starts with...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest sequence that triggers the problem.
+      placeholder: |
+        1. Create an instance with Fabric 1.21.1
+        2. Import pack ...
+        3. Click Launch
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include the exact error text if there is one.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Launcher version or commit
+      description: Release tag, or the output of `git rev-parse --short HEAD`.
+      placeholder: v0.1.0 or 1a2b3c4
+    validations:
+      required: true
+
+  - type: input
+    id: minecraft
+    attributes:
+      label: Minecraft version and loader
+      description: For example, 1.21.1 with Fabric 0.16.9, or Vanilla 1.20.1.
+      placeholder: 1.21.1 / Fabric 0.16.9
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Paste relevant lines or attach a file. Remove tokens, account names and paths that identify you.
+      render: text
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: This report contains no secrets, tokens or personal data.
+          required: true

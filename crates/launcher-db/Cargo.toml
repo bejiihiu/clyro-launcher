@@ -1,0 +1,25 @@
+[package]
+name = "launcher-db"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Embedded SQLite persistence: schema, versioned migrations and repositories"
+publish = false
+
+[dependencies]
+launcher-utils = { path = "../launcher-utils" }
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# migration checksums use the workspace's sha2 + hex, same primitives as the storage layer
+sha2.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

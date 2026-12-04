@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "pack": {
+    "id": "com.example.minimal",
+    "version": "1.0.0"
+  },
+  "runtime": {
+    "game": {
+      "id": "minecraft",
+      "version": "1.21.1"
+    }
+  },
+  "artifacts": [],
+  "overrides": {
+    "common": [],
+    "client": [],
+    "server": []
+  }
+}

@@ -1,0 +1,17 @@
+schema_version = 1
+id = "com.example.unsafe"
+name = "Unsafe Target"
+version = "1.0.0"
+
+[game]
+id = "minecraft"
+version = "1.21.1"
+
+[[dependencies]]
+id = "escape"
+type = "mod"
+provider = "modrinth"
+project_id = "AANobbMI"
+target = "../evil.jar"
+side = "both"
+required = true

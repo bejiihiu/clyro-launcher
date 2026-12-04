@@ -1,0 +1,28 @@
+[package]
+name = "launcher-diagnostics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Structured logging, integrity scanning, repair reports and runtime metrics"
+publish = false
+
+[lints.cargo]
+unused_dependencies = "allow"
+
+[dependencies]
+launcher-core = { path = "../launcher-core" }
+launcher-db = { path = "../launcher-db" }
+launcher-storage = { path = "../launcher-storage" }
+launcher-utils = { path = "../launcher-utils" }
+humansize.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-appender.workspace = true
+tracing-subscriber.workspace = true

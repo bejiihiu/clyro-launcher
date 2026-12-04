@@ -1,0 +1,9 @@
+schema_version = 1
+id = "com.example.future"
+name = "Future Feature"
+version = "1.0.0"
+requires = ["teleporters"]
+
+[game]
+id = "minecraft"
+version = "1.21.1"

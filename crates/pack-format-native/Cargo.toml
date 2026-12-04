@@ -1,0 +1,26 @@
+[package]
+name = "pack-format-native"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Native Clyro pack format: import and export"
+publish = false
+
+[dependencies]
+pack-format-api = { path = "../pack-format-api" }
+launcher-utils = { path = "../launcher-utils" }
+pack-core = { path = "../pack-core" }
+pack-security = { path = "../pack-security" }
+async-trait.workspace = true
+hex.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+semver.workspace = true
+tempfile.workspace = true

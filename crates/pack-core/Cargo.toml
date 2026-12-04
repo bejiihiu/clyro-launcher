@@ -1,0 +1,20 @@
+[package]
+name = "pack-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Normalized modpack model, schema, validation and version migrations"
+publish = false
+
+[dependencies]
+hex.workspace = true
+launcher-utils = { path = "../launcher-utils" }
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+url.workspace = true

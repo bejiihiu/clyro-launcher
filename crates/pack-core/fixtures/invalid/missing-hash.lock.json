@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "pack": {
+    "id": "com.example.broken",
+    "version": "1.0.0"
+  },
+  "runtime": {
+    "game": {
+      "id": "minecraft",
+      "version": "1.21.1"
+    }
+  },
+  "artifacts": [
+    {
+      "id": "alpha",
+      "kind": "mod",
+      "target": "mods/alpha.jar",
+      "side": "both",
+      "required": true,
+      "size": 1024,
+      "hashes": {
+        "sha1": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "source": {
+        "type": "embedded",
+        "path": "objects/alpha.jar"
+      }
+    }
+  ],
+  "overrides": {
+    "common": [],
+    "client": [],
+    "server": []
+  }
+}

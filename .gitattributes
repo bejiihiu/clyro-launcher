@@ -1,0 +1,41 @@
+# Normalize line endings in the repository, but leave the working tree alone on checkout.
+* text=auto
+
+# Source and docs are always LF, on every platform.
+*.rs        text eol=lf
+*.toml      text eol=lf
+*.md        text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.json      text eol=lf
+*.sh        text eol=lf
+*.ps1       text eol=crlf
+.gitignore  text eol=lf
+.gitattributes text eol=lf
+LICENSE     text eol=lf
+
+# Binary assets must never be converted or diffed as text.
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.ico       binary
+*.webp      binary
+*.svg       text eol=lf
+*.jar       binary
+*.zip       binary
+*.mrpack    binary
+*.gz        binary
+*.zst       binary
+*.7z        binary
+*.exe       binary
+*.dll       binary
+*.so        binary
+*.dylib     binary
+*.woff      binary
+*.woff2     binary
+*.ttf       binary
+*.otf       binary
+
+# Cargo lockfile is generated but belongs in the repository.
+Cargo.lock  text eol=lf

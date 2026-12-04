@@ -1,0 +1,4 @@
+msrv = "1.89"
+too-many-arguments-threshold = 10
+too-many-lines-threshold = 200
+type-complexity-threshold = 300

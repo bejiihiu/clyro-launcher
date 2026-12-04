@@ -1,0 +1,23 @@
+[package]
+name = "provider-artifact-store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Provider backed by the local content-addressed artifact store"
+publish = false
+
+[lints.cargo]
+unused_dependencies = "allow"
+
+[dependencies]
+launcher-storage = { path = "../launcher-storage" }
+launcher-utils = { path = "../launcher-utils" }
+pack-core = { path = "../pack-core" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true

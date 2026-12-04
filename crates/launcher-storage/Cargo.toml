@@ -1,0 +1,30 @@
+[package]
+name = "launcher-storage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Content-addressed storage: objects, assets, libraries, versions, runtimes, links, transactions and garbage collection"
+publish = false
+
+[dependencies]
+launcher-core = { path = "../launcher-core" }
+launcher-db = { path = "../launcher-db" }
+launcher-utils = { path = "../launcher-utils" }
+async-trait.workspace = true
+fs4.workspace = true
+hex.workspace = true
+reflink-copy = "0.1.33"
+serde.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

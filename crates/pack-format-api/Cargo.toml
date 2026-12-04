@@ -1,0 +1,23 @@
+[package]
+name = "pack-format-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Importer/exporter contracts and loss reporting shared by all modpack formats"
+publish = false
+
+[dependencies]
+pack-core = { path = "../pack-core" }
+pack-security = { path = "../pack-security" }
+launcher-utils = { path = "../launcher-utils" }
+async-trait.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true

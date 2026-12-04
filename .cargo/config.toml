@@ -1,0 +1,7 @@
+[env]
+# the dependency graph (gpui) is huge and this machine has a small disk
+CARGO_INCREMENTAL = "0"
+
+[build]
+# keep rustc diagnostics readable on CI and locally
+color = "auto"

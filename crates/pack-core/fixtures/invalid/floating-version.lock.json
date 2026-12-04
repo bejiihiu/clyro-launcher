@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "pack": {
+    "id": "com.example.broken",
+    "version": "1.0.0"
+  },
+  "runtime": {
+    "game": {
+      "id": "minecraft",
+      "version": "1.21.1"
+    },
+    "loader": {
+      "type": "fabric",
+      "version": "latest"
+    }
+  },
+  "artifacts": [],
+  "overrides": {
+    "common": [],
+    "client": [],
+    "server": []
+  }
+}

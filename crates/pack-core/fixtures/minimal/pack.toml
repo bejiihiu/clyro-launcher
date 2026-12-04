@@ -1,0 +1,11 @@
+schema_version = 1
+id = "com.example.minimal"
+name = "Minimal Pack"
+version = "1.0.0"
+summary = "Smallest manifest that is still useful"
+authors = ["Example Author"]
+license = "MIT"
+
+[game]
+id = "minecraft"
+version = "1.21.1"

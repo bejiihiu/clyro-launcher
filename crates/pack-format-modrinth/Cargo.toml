@@ -1,0 +1,29 @@
+[package]
+name = "pack-format-modrinth"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Modrinth .mrpack import and export"
+publish = false
+
+[dependencies]
+pack-format-api = { path = "../pack-format-api" }
+launcher-utils = { path = "../launcher-utils" }
+pack-core = { path = "../pack-core" }
+pack-lock = { path = "../pack-lock" }
+pack-security = { path = "../pack-security" }
+async-trait.workspace = true
+hex.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,21 @@
+[package]
+name = "pack-resolver"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Modpack dependency resolution across providers and Minecraft versions"
+publish = false
+
+[dependencies]
+async-trait.workspace = true
+launcher-utils = { path = "../launcher-utils" }
+pack-core = { path = "../pack-core" }
+semver.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

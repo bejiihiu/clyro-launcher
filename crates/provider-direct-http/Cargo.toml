@@ -1,0 +1,28 @@
+[package]
+name = "provider-direct-http"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Direct HTTP artifact provider with redirect and size limits"
+publish = false
+
+[lints.cargo]
+unused_dependencies = "allow"
+
+[dependencies]
+credential-store = { path = "../credential-store" }
+launcher-utils = { path = "../launcher-utils" }
+pack-core = { path = "../pack-core" }
+backon.workspace = true
+bytes.workspace = true
+governor.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true

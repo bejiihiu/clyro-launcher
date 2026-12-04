@@ -1,0 +1,30 @@
+schema_version = 0
+id = "com.example.legacy"
+name = "Legacy Pack"
+pack_version = "0.9.0"
+summary = "Written before the schema was finalized"
+authors = ["Legacy Author"]
+license = "MIT"
+minecraft_version = "1.20.1"
+loader = "fabric"
+loader_version = "0.15.0"
+java_major = 17
+
+[[dependencies]]
+id = "sodium"
+type = "mod"
+provider = "modrinth"
+project_id = "AANobbMI"
+version = "0.5.11"
+target = "mods/sodium.jar"
+side = "client"
+required = true
+
+[[dependencies]]
+id = "legacy-config"
+type = "resource_pack"
+provider = "modrinth"
+project_id = "abc"
+target = "resourcepacks/legacy.zip"
+side = "both"
+required = false

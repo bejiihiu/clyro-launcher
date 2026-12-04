@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/bejiihiu/clyro-launcher/security/advisories/new
+    about: Please report security issues privately. Do not open a public issue with an exploit or account data.
+  - name: Read the contributing guide
+    url: https://github.com/bejiihiu/clyro-launcher/blob/main/CONTRIBUTING.md
+    about: Development setup, commit style, tests and the pull request checklist.

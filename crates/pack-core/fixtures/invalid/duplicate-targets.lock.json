@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "pack": {
+    "id": "com.example.broken",
+    "version": "1.0.0"
+  },
+  "runtime": {
+    "game": {
+      "id": "minecraft",
+      "version": "1.21.1"
+    }
+  },
+  "artifacts": [
+    {
+      "id": "alpha",
+      "kind": "mod",
+      "target": "mods/a.jar",
+      "side": "both",
+      "required": true,
+      "size": 1024,
+      "hashes": {
+        "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      "source": {
+        "type": "embedded",
+        "path": "objects/a.jar"
+      }
+    },
+    {
+      "id": "beta",
+      "kind": "mod",
+      "target": "mods/A.jar",
+      "side": "both",
+      "required": true,
+      "size": 2048,
+      "hashes": {
+        "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+      },
+      "source": {
+        "type": "embedded",
+        "path": "objects/b.jar"
+      }
+    }
+  ],
+  "overrides": {
+    "common": [],
+    "client": [],
+    "server": []
+  }
+}

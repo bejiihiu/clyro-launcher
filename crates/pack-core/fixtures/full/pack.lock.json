@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "pack": {
+    "id": "com.example.full",
+    "version": "2.0.0"
+  },
+  "runtime": {
+    "game": {
+      "id": "minecraft",
+      "version": "1.21.1"
+    },
+    "loader": {
+      "type": "fabric",
+      "version": "0.16.9"
+    },
+    "java": {
+      "major": 21,
+      "minimumMajor": 21
+    }
+  },
+  "artifacts": [
+    {
+      "id": "artifact-store-lib",
+      "kind": "mod",
+      "target": "mods/artifact-store-lib.jar",
+      "side": "both",
+      "required": true,
+      "size": 4096,
+      "hashes": {
+        "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "sha1": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "source": {
+        "type": "artifact_store",
+        "store": "r2",
+        "object": "objects/lib.jar"
+      },
+      "metadata": {
+        "name": "Artifact Store Lib",
+        "author": "Example Author",
+        "license": "MIT",
+        "projectUrl": "https://example.org/artifact-store-lib",
+        "providerVersion": "1.4.2"
+      }
+    },
+    {
+      "id": "curse-mod",
+      "kind": "mod",
+      "target": "mods/curse-mod.jar",
+      "side": "both",
+      "required": true,
+      "size": 8192,
+      "hashes": {
+        "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+        "sha512": "0123456789abcdeffedcba98765432100123456789abcdeffedcba98765432100123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210"
+      },
+      "source": {
+        "type": "curseforge",
+        "projectId": 394468,
+        "fileId": 5012312
+      },
+      "metadata": {
+        "name": "Curse Mod",
+        "license": "All Rights Reserved",
+        "providerVersion": "3.1.0"
+      }
+    },
+    {
+      "id": "direct-config",
+      "kind": "config",
+      "target": "config/direct.json",
+      "side": "both",
+      "required": false,
+      "size": 512,
+      "hashes": {
+        "sha256": "0011223344556677001122334455667700112233445566770011223344556677"
+      },
+      "source": {
+        "type": "direct",
+        "url": "https://cdn.example.org/config/direct.json"
+      }
+    },
+    {
+      "id": "embedded-lib",
+      "kind": "mod",
+      "target": "mods/embedded-lib.jar",
+      "side": "both",
+      "required": true,
+      "size": 2048,
+      "hashes": {
+        "sha256": "8899aabbccddeeff8899aabbccddeeff8899aabbccddeeff8899aabbccddeeff",
+        "sha1": "fedcba9876543210fedcba9876543210fedcba98"
+      },
+      "source": {
+        "type": "embedded",
+        "path": "objects/sha256/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+      },
+      "metadata": {
+        "name": "Embedded Lib"
+      }
+    },
+    {
+      "id": "git-datapack",
+      "kind": "datapack",
+      "target": "datapacks/example.zip",
+      "side": "server",
+      "required": true,
+      "size": 4096,
+      "hashes": {
+        "sha256": "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
+      },
+      "source": {
+        "type": "git",
+        "repository": "https://example.org/datapacks.git",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "path": "packs/example.zip"
+      }
+    },
+    {
+      "id": "git-script",
+      "kind": "script",
+      "target": "scripts/setup.zsh",
+      "side": "server",
+      "required": false,
+      "size": 256,
+      "hashes": {
+        "sha256": "deadbeefcafebabedeadbeefcafebabedeadbeefcafebabedeadbeefcafebabe"
+      },
+      "source": {
+        "type": "git",
+        "repository": "https://example.org/scripts.git",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "path": "scripts/setup.zsh"
+      }
+    },
+    {
+      "id": "modrinth-mod",
+      "kind": "mod",
+      "target": "mods/modrinth-mod.jar",
+      "side": {
+        "optional": {
+          "client": "required",
+          "server": "optional"
+        }
+      },
+      "required": true,
+      "size": 16384,
+      "hashes": {
+        "sha256": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+        "sha1": "0123456789abcdef0123456789abcdef01234567",
+        "sha512": "0123456789abcdeffedcba98765432100123456789abcdeffedcba98765432100123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210"
+      },
+      "source": {
+        "type": "modrinth",
+        "projectId": "AANobbMI",
+        "versionId": "mc1.21.1-0.6.13",
+        "fileId": "sodium-0.6.13.jar"
+      },
+      "metadata": {
+        "name": "Modrinth Mod",
+        "author": "Example Author",
+        "license": "LGPL-3.0-only",
+        "projectUrl": "https://modrinth.com/mod/sodium",
+        "providerVersion": "0.6.13"
+      }
+    }
+  ],
+  "overrides": {
+    "common": [
+      {
+        "path": "config/alpha.json",
+        "size": 128,
+        "hashes": {
+          "sha256": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+        }
+      },
+      {
+        "path": "config/zeta.json",
+        "size": 256,
+        "hashes": {
+          "sha256": "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
+        }
+      }
+    ],
+    "client": [
+      {
+        "path": "options.txt",
+        "size": 512,
+        "hashes": {
+          "sha256": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+          "sha1": "fedcba9876543210fedcba9876543210fedcba98"
+        }
+      }
+    ],
+    "server": [
+      {
+        "path": "server.properties",
+        "size": 64,
+        "hashes": {
+          "sha256": "deadbeefcafebabedeadbeefcafebabedeadbeefcafebabedeadbeefcafebabe"
+        }
+      }
+    ]
+  },
+  "release": {
+    "version": "2.0.0",
+    "channel": "beta",
+    "gitTag": "v2.0.0",
+    "lockDigest": "sha256:fe800cd58fd0cd0d672ba031cc85fd7579a713dc6f979cea3daf9d86001877ae",
+    "minLauncherVersion": "0.1.0"
+  }
+}

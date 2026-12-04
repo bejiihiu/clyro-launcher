@@ -1,0 +1,55 @@
+[package]
+name = "minecraft-auth"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Independent Minecraft Java Edition authentication: providers, storage and a small facade"
+keywords = ["minecraft", "authentication", "oauth2", "xbox", "launcher"]
+categories = ["authentication", "games"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lib]
+name = "minecraft_auth"
+
+[features]
+default = ["microsoft", "offline", "secure-storage"]
+microsoft = ["dep:auth-microsoft"]
+offline = ["dep:auth-offline"]
+secure-storage = ["auth-storage/keyring"]
+
+[dependencies]
+auth-core = { version = "0.1.0", path = "../auth-core" }
+auth-storage = { version = "0.1.0", path = "../auth-storage" }
+auth-microsoft = { version = "0.1.0", path = "../auth-microsoft", optional = true }
+auth-offline = { version = "0.1.0", path = "../auth-offline", optional = true }
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+auth-microsoft = { version = "0.1.0", path = "../auth-microsoft" }
+
+[[example]]
+name = "basic"
+required-features = ["offline"]
+
+[[example]]
+name = "multi_account"
+required-features = ["offline"]
+
+[[example]]
+name = "microsoft_device_code"
+required-features = ["microsoft"]
+
+[[example]]
+name = "microsoft_browser_login"
+required-features = ["microsoft"]
+
+[[test]]
+name = "offline"
+required-features = ["offline"]

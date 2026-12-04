@@ -1,0 +1,33 @@
+[package]
+name = "launcher-download"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Download manager: scheduling, per-host limits, retries, resume, verification and recovery"
+publish = false
+
+[dependencies]
+launcher-db = { path = "../launcher-db" }
+launcher-storage = { path = "../launcher-storage" }
+launcher-utils = { path = "../launcher-utils" }
+async-trait.workspace = true
+backon.workspace = true
+bytes.workspace = true
+fs4.workspace = true
+futures.workspace = true
+governor.workspace = true
+hex.workspace = true
+httpdate = "1.0.3"
+reqwest.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,58 @@
+[package]
+name = "launcher-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Stable facade and event stream consumed by the desktop UI"
+publish = false
+
+[lints.cargo]
+unused_dependencies = "allow"
+
+[dependencies]
+credential-store = { path = "../credential-store" }
+launcher-backup = { path = "../launcher-backup" }
+launcher-core = { path = "../launcher-core" }
+launcher-db = { path = "../launcher-db" }
+launcher-diagnostics = { path = "../launcher-diagnostics" }
+launcher-download = { path = "../launcher-download" }
+launcher-install = { path = "../launcher-install" }
+launcher-launch = { path = "../launcher-launch" }
+launcher-metadata = { path = "../launcher-metadata" }
+launcher-resolver = { path = "../launcher-resolver" }
+launcher-runtime = { path = "../launcher-runtime" }
+launcher-storage = { path = "../launcher-storage" }
+launcher-utils = { path = "../launcher-utils" }
+pack-core = { path = "../pack-core" }
+pack-diff = { path = "../pack-diff" }
+pack-format-curseforge = { path = "../pack-format-curseforge" }
+pack-format-modrinth = { path = "../pack-format-modrinth" }
+pack-format-native = { path = "../pack-format-native" }
+pack-format-packwiz = { path = "../pack-format-packwiz" }
+pack-format-prism = { path = "../pack-format-prism" }
+pack-install = { path = "../pack-install" }
+pack-lock = { path = "../pack-lock" }
+pack-resolver = { path = "../pack-resolver" }
+pack-security = { path = "../pack-security" }
+pack-sync = { path = "../pack-sync" }
+provider-artifact-store = { path = "../provider-artifact-store" }
+provider-curseforge = { path = "../provider-curseforge" }
+provider-direct-http = { path = "../provider-direct-http" }
+provider-git = { path = "../provider-git" }
+provider-modrinth = { path = "../provider-modrinth" }
+repository-git = { path = "../repository-git" }
+repository-github = { path = "../repository-github" }
+repository-gitlab = { path = "../repository-gitlab" }
+directories.workspace = true
+futures.workspace = true
+humansize.workspace = true
+open.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true

@@ -1,0 +1,11 @@
+/target
+/**/target
+
+# local editor junk
+.idea/
+.vscode/
+*.iml
+*.log
+
+# local screenshots from ui checks
+/*.png

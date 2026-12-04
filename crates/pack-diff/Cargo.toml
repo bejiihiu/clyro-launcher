@@ -1,0 +1,23 @@
+[package]
+name = "pack-diff"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Release-to-release and release-to-instance diffing for modpacks"
+publish = false
+
+[dependencies]
+launcher-utils = { path = "../launcher-utils" }
+pack-core = { path = "../pack-core" }
+pack-lock = { path = "../pack-lock" }
+hex.workspace = true
+semver.workspace = true
+serde.workspace = true
+sha2.workspace = true
+similar = "3.2.1"
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
