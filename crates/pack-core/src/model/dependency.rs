@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::PackError;
 use crate::model::artifact::ArtifactKind;
+use crate::model::hashes::ArtifactHashes;
 use crate::model::ids::DependencyId;
 use crate::model::side::Side;
 
@@ -330,6 +331,18 @@ pub struct Dependency {
     pub side: Side,
     /// Required, optional or incompatible.
     pub relation: DependencyRelation,
+    /// Size the pack author already knows for the resolved file.
+    ///
+    /// This is a hint for a source whose provider cannot report a size on its own
+    /// (a remote artifact-store object, a direct URL). It is never invented and a
+    /// provider only uses it to fill the final [`crate::Artifact`].
+    pub size: Option<u64>,
+    /// Hashes the pack author already knows for the resolved file.
+    ///
+    /// A provider preserves them verbatim and may use them to verify the bytes. It
+    /// never replaces them with a computed digest: SHA-256 identity is written at
+    /// download time.
+    pub hashes: ArtifactHashes,
 }
 
 impl Dependency {
@@ -380,6 +393,10 @@ struct DependencyWire {
     required: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     relation: Option<DependencyRelation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    size: Option<u64>,
+    #[serde(default, skip_serializing_if = "ArtifactHashes::is_empty")]
+    hashes: ArtifactHashes,
 }
 
 /// Non-catalog origin tags on the wire.
@@ -418,6 +435,8 @@ impl TryFrom<DependencyWire> for Dependency {
             side,
             required,
             relation,
+            size,
+            hashes,
         } = wire;
 
         let has_path = path.is_some();
@@ -556,6 +575,8 @@ impl TryFrom<DependencyWire> for Dependency {
             target,
             side,
             relation,
+            size,
+            hashes,
         })
     }
 }
@@ -641,6 +662,8 @@ impl From<Dependency> for DependencyWire {
             side,
             required,
             relation,
+            size: dependency.size,
+            hashes: dependency.hashes,
         }
     }
 }
@@ -667,6 +690,8 @@ mod tests {
             side: Some(Side::Client),
             required,
             relation,
+            size: None,
+            hashes: ArtifactHashes::default(),
         }
     }
 
@@ -716,6 +741,37 @@ mod tests {
     fn whitespace_in_constraints_is_rejected() {
         assert!(VersionConstraint::parse(">= 1.2").is_err());
         assert!(VersionConstraint::parse("").is_err());
+    }
+
+    #[test]
+    fn size_and_hashes_survive_the_wire() {
+        let mut value = wire(Some(true), None);
+        value.size = Some(42);
+        value.hashes = ArtifactHashes {
+            sha1: Some("a".repeat(40)),
+            ..ArtifactHashes::default()
+        };
+        let dependency = Dependency::try_from(value).expect("valid");
+        assert_eq!(dependency.size, Some(42));
+
+        let back = DependencyWire::from(dependency);
+        assert_eq!(back.size, Some(42));
+        assert_eq!(back.hashes.sha1.as_deref(), Some("a".repeat(40).as_str()));
+    }
+
+    #[test]
+    fn toml_roundtrips_size_and_hashes() {
+        let mut value = wire(Some(true), None);
+        value.size = Some(123);
+        value.hashes = ArtifactHashes {
+            sha1: Some("a".repeat(40)),
+            ..ArtifactHashes::default()
+        };
+        let dependency = Dependency::try_from(value).expect("valid");
+        let text = toml::to_string(&dependency).expect("serialize toml");
+        let back: Dependency = toml::from_str(&text).expect("parse toml");
+        assert_eq!(back.size, Some(123));
+        assert_eq!(back.hashes.sha1.as_deref(), Some("a".repeat(40).as_str()));
     }
 
     #[test]

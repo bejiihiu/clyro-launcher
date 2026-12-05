@@ -454,6 +454,8 @@ mod tests {
             target: "mods/sodium.jar".into(),
             side: Side::Client,
             relation: DependencyRelation::Required,
+            size: None,
+            hashes: ArtifactHashes::default(),
         });
         let request = ResolveRequest::new(manifest);
         let floating = request.floating_dependencies();

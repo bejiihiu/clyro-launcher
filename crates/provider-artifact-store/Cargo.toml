@@ -5,19 +5,26 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Provider backed by the local content-addressed artifact store"
+description = "Artifact provider for S3-compatible, HTTP and local artifact stores"
 publish = false
 
-[lints.cargo]
-unused_dependencies = "allow"
-
 [dependencies]
-launcher-storage = { path = "../launcher-storage" }
+async-trait.workspace = true
+credential-store = { path = "../credential-store" }
 launcher-utils = { path = "../launcher-utils" }
+# 0.14.2: MIT/Apache-2.0, MSRV 1.85. `aws-base` + `reqwest` + `ring` gives the
+# S3 builder and Signer without pulling the aws-lc/rustls stack.
+object_store = { version = "0.14.2", default-features = false, features = ["aws-base", "reqwest", "ring"] }
 pack-core = { path = "../pack-core" }
+pack-resolver = { path = "../pack-resolver" }
+# enables native-tls on the reqwest instance shared with object_store
+reqwest = { workspace = true, features = ["socks"] }
 serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

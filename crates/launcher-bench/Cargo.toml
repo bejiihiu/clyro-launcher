@@ -1,0 +1,33 @@
+[package]
+name = "launcher-bench"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Criterion benchmarks for the launcher storage, resolver and pack hot paths"
+publish = false
+autobenches = false
+
+[lib]
+bench = false
+
+[[bench]]
+name = "launcher"
+harness = false
+
+[dev-dependencies]
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+launcher-db = { path = "../launcher-db" }
+launcher-metadata = { path = "../launcher-metadata" }
+launcher-resolver = { path = "../launcher-resolver" }
+launcher-storage = { path = "../launcher-storage" }
+launcher-utils = { path = "../launcher-utils" }
+pack-core = { path = "../pack-core" }
+pack-diff = { path = "../pack-diff" }
+pack-lock = { path = "../pack-lock" }
+pack-sync = { path = "../pack-sync" }
+semver.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true

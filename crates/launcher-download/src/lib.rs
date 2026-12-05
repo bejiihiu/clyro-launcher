@@ -59,8 +59,14 @@ mod scheduler;
 mod transfer;
 
 pub use events::{DownloadEvent, DownloadStats};
-pub use http::{HttpConfig, HttpRequest, HttpTransport, RateGate, Transport, TransportError};
-pub use manager::{DownloadManager, DownloadManagerConfig, RecoveryReport};
+pub use http::{
+    HttpConfig, HttpRequest, HttpTransport, ProxyUrlError, RateGate, Transport, TransportError,
+    redact_proxy, validate_proxy_url,
+};
+pub use manager::{
+    DownloadLimits, DownloadManager, DownloadManagerConfig, MAX_GLOBAL_CONCURRENCY,
+    MAX_REQUESTS_PER_SECOND, NetworkSettings, RecoveryReport,
+};
 pub use scheduler::SchedulerConfig;
 pub use task::{
     DownloadError, DownloadPriority, DownloadProgress, DownloadState, DownloadTask, ErrorCategory,

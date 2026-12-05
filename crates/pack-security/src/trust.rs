@@ -4,9 +4,11 @@
 //! compared after WHATWG normalization: the URL parser lowercases it and
 //! converts IDN labels to punycode, and the allowlist entries go through the
 //! same [`url::Host::parse`] so `BÜCHER.de` and `xn--bcher-kva.de` are the same
-//! host. Credentials in the URL are always rejected, plain HTTP only survives
-//! for loopback (the local test servers), and an unknown host either becomes a
-//! visible [`TrustDecision::Unknown`] or a typed [`TrustViolation::BlockedHost`].
+//! host. Credentials in the URL are always rejected, plain HTTP survives only for
+//! loopback hosts *and* only when [`TrustPolicy::allow_loopback_http`] is on (the
+//! local test servers opt in; production does not), and an unknown host either
+//! becomes a visible [`TrustDecision::Unknown`] or a typed
+//! [`TrustViolation::BlockedHost`].
 //!
 //! Ports are deliberately not part of the decision: a pack host is a host, and
 //! pinning ports would break normal CDN rotation.
@@ -140,7 +142,7 @@ pub enum TrustWarning {
         host: String,
     },
 
-    /// Plain HTTP was accepted (loopback, or `require_https` is off).
+    /// Plain HTTP was accepted (explicit loopback opt-in, or `require_https` is off).
     #[error("plain HTTP is used for host `{host}`")]
     PlainHttp {
         /// Normalized host.
@@ -176,7 +178,8 @@ pub enum TrustViolation {
         scheme: String,
     },
 
-    /// Plain HTTP was used where HTTPS is required.
+    /// Plain HTTP was used where HTTPS is required (loopback does not bypass this
+    /// unless the policy explicitly opts in).
     #[error("`{scheme}` is not allowed for host `{host}`; HTTPS is required")]
     InsecureScheme {
         /// Offending scheme.
@@ -232,8 +235,15 @@ pub struct TrustPolicy {
     pub allowed_hosts: Vec<String>,
     /// Accept hosts outside the allowlist, but report them as unknown.
     pub allow_unknown_hosts: bool,
-    /// Require HTTPS except for loopback hosts.
+    /// Require HTTPS. A loopback host is only exempt when
+    /// [`Self::allow_loopback_http`] is also on.
     pub require_https: bool,
+    /// Allow plain HTTP for loopback hosts (`127.0.0.0/8`, `::1`, `localhost`).
+    ///
+    /// Off by default: a direct URL in pack metadata must not be able to reach a
+    /// local service, and production never talks plain HTTP to loopback. Tests
+    /// and local mirrors turn it on explicitly.
+    pub allow_loopback_http: bool,
     /// Maximum redirects tolerated before the source is rejected.
     pub max_redirects: u32,
     /// Refuse sources that do not carry a release signature.
@@ -246,6 +256,7 @@ impl Default for TrustPolicy {
             allowed_hosts: Vec::new(),
             allow_unknown_hosts: false,
             require_https: true,
+            allow_loopback_http: false,
             max_redirects: 5,
             require_signature: false,
         }
@@ -302,8 +313,8 @@ impl TrustPolicy {
         let mut warnings = Vec::new();
 
         if scheme == "http" {
-            let loopback = is_loopback_host(&host);
-            if self.require_https && !loopback {
+            let loopback_allowed = self.allow_loopback_http && is_loopback_host(&host);
+            if self.require_https && !loopback_allowed {
                 return Err(TrustViolation::InsecureScheme { scheme, host });
             }
             warnings.push(TrustWarning::PlainHttp { host: host.clone() });
@@ -426,13 +437,7 @@ fn normalize_host(input: &str) -> Option<String> {
 }
 
 fn is_loopback_host(host: &str) -> bool {
-    if host.eq_ignore_ascii_case("localhost") {
-        return true;
-    }
-    host.trim_start_matches('[')
-        .trim_end_matches(']')
-        .parse::<std::net::IpAddr>()
-        .is_ok_and(|address| address.is_loopback())
+    launcher_utils::is_loopback_host(host)
 }
 
 fn parse_digest(value: &str) -> Result<[u8; 32], TrustViolation> {
@@ -521,21 +526,46 @@ mod tests {
     }
 
     #[test]
-    fn plain_http_is_rejected_except_for_loopback() {
+    fn plain_http_is_rejected_for_public_hosts() {
         let store = TrustStore::new();
         let error = policy(&["example.com"])
             .evaluate(&provenance("http://example.com/pack.zip"), &store)
             .unwrap_err();
         assert!(matches!(error, TrustViolation::InsecureScheme { .. }));
+    }
 
+    #[test]
+    fn production_policy_rejects_loopback_http() {
+        let store = TrustStore::new();
+        // a direct URL from hostile pack metadata must not reach a local service
         for url in [
             "http://localhost:8080/pack.zip",
             "http://127.0.0.1:8080/pack.zip",
             "http://[::1]:8080/pack.zip",
         ] {
-            let report = policy(&["localhost", "127.0.0.1", "::1"])
+            let error = policy(&["localhost", "127.0.0.1", "::1"])
                 .evaluate(&provenance(url), &store)
-                .unwrap();
+                .unwrap_err();
+            assert!(
+                matches!(error, TrustViolation::InsecureScheme { .. }),
+                "expected `{url}` to be rejected in production"
+            );
+        }
+    }
+
+    #[test]
+    fn test_policy_accepts_loopback_http_when_enabled() {
+        let store = TrustStore::new();
+        let policy = TrustPolicy {
+            allow_loopback_http: true,
+            ..policy(&["localhost", "127.0.0.1", "::1"])
+        };
+        for url in [
+            "http://localhost:8080/pack.zip",
+            "http://127.0.0.1:8080/pack.zip",
+            "http://[::1]:8080/pack.zip",
+        ] {
+            let report = policy.evaluate(&provenance(url), &store).unwrap();
             assert!(report.is_trusted(), "expected `{url}` to be allowed");
             assert!(
                 report

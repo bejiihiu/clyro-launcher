@@ -800,6 +800,8 @@ mod tests {
             target: "mods/sodium.jar".to_owned(),
             side: Side::Client,
             relation: DependencyRelation::Required,
+            size: None,
+            hashes: pack_core::ArtifactHashes::default(),
         });
         let mut artifact = artifact("sodium", "mods/wrong.jar", &sha(1));
         artifact.kind = ArtifactKind::File;
@@ -838,6 +840,8 @@ mod tests {
             target: "mods/sodium.jar".to_owned(),
             side: Side::Both,
             relation: DependencyRelation::Required,
+            size: None,
+            hashes: pack_core::ArtifactHashes::default(),
         });
         let mut artifact = artifact("sodium", "mods/sodium.jar", &sha(1));
         artifact.metadata = Some(ArtifactMetadata {
@@ -871,6 +875,8 @@ mod tests {
             target: "mods/sodium.jar".to_owned(),
             side: Side::Both,
             relation: DependencyRelation::Required,
+            size: None,
+            hashes: pack_core::ArtifactHashes::default(),
         });
         let lock = LockBuilder::new(manifest.clone())
             .runtime(runtime())
@@ -900,6 +906,8 @@ mod tests {
             target: String::new(),
             side: Side::Both,
             relation: DependencyRelation::Incompatible,
+            size: None,
+            hashes: pack_core::ArtifactHashes::default(),
         });
         let lock = LockBuilder::new(manifest.clone())
             .runtime(runtime())

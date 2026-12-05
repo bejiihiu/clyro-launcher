@@ -8,20 +8,18 @@ repository.workspace = true
 description = "Instance backup and restore, plus archive-based instance import and export"
 publish = false
 
-[lints.cargo]
-unused_dependencies = "allow"
-
 [dependencies]
 launcher-core = { path = "../launcher-core" }
 launcher-db = { path = "../launcher-db" }
 launcher-storage = { path = "../launcher-storage" }
 launcher-utils = { path = "../launcher-utils" }
+globset = "0.4.22"
+hex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
-time.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 uuid.workspace = true

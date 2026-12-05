@@ -1,0 +1,26 @@
+[package]
+name = "launcher-metadata"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Metadata clients and parsers for Mojang, Fabric, Quilt, Forge and NeoForge"
+publish = false
+
+[dependencies]
+launcher-db = { path = "../launcher-db" }
+launcher-utils = { path = "../launcher-utils" }
+async-trait.workspace = true
+httpdate = "1.0.3"
+quick-xml = "0.42.0"
+regex = "1.13.2"
+reqwest = { workspace = true, features = ["socks"] }
+rv-maven-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+zip.workspace = true

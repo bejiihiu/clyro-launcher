@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+  <groupId>net.neoforged</groupId>
+  <artifactId>forge</artifactId>
+  <versioning>
+    <latest>1.20.1-47.1.106</latest>
+    <release>1.20.1-47.1.106</release>
+    <versions>
+      <version>1.20.1-47.1.106</version>
+      <version>1.20.1-47.1.105</version>
+      <version>1.20.1-47.1.79</version>
+    </versions>
+  </versioning>
+</metadata>

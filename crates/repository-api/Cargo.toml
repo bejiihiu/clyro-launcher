@@ -1,0 +1,16 @@
+[package]
+name = "repository-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Repository provider contracts shared by GitHub, GitLab and generic Git publishing"
+publish = false
+
+[dependencies]
+pack-core = { path = "../pack-core" }
+async-trait.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+url.workspace = true

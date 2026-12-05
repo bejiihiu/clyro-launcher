@@ -446,7 +446,6 @@ impl TransactionManager {
         Ok(InstallTransaction {
             manager: Arc::new(TransactionInner {
                 database: self.database.clone(),
-                registry: Arc::clone(&self.registry),
             }),
             dir,
             staging,
@@ -734,8 +733,6 @@ pub struct InstallTransaction {
 
 struct TransactionInner {
     database: Database,
-    #[allow(dead_code)]
-    registry: Arc<RegistryMap>,
 }
 
 impl InstallTransaction {

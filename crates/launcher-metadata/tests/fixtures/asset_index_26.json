@@ -1,0 +1,20 @@
+{
+  "objects": {
+    "minecraft/lang/en_us.json": {
+      "hash": "0123456789abcdef0123456789abcdef01234567",
+      "size": 212345
+    },
+    "minecraft/textures/block/stone.png": {
+      "hash": "89abcdef0123456789abcdef0123456789abcdef",
+      "size": 712
+    },
+    "realms/lang/en_us.json": {
+      "hash": "fedcba9876543210fedcba9876543210fedcba98",
+      "size": 1234
+    },
+    "minecraft/sounds/step/grass1.ogg": {
+      "hash": "abcdef0123456789abcdef0123456789abcdef01",
+      "size": 9876
+    }
+  }
+}

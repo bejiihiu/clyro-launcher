@@ -1,6 +1,6 @@
 //! Minecraft asset objects, index files and the two legacy asset trees.
 //!
-//! Modern versions leave objects in `assets/objects/<ab>/<rest>` and pass
+//! Modern versions leave objects in `assets/objects/<ab>/<full sha1>` and pass
 //! `--assetIndex`. Old versions do not understand that layout, so their index
 //! carries one of two flags:
 //!

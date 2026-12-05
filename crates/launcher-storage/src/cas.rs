@@ -279,6 +279,80 @@ impl CasStore {
             .map_err(|error| StorageError::Utils(UtilsError::Join(error.to_string())))?
     }
 
+    /// Verify a stored object once, then place it at every destination.
+    ///
+    /// This is the batch form of `verify` followed by N × [`CasStore::link_into`].
+    /// It costs one database lookup for the object and one blocking hop for the
+    /// whole batch, instead of a lookup and a hop per file. An install that
+    /// materializes thousands of small assets pays that per-file overhead far
+    /// more than the hardlink itself.
+    ///
+    /// Returns `Ok(None)` when the store has no intact object for `hash`, so the
+    /// caller can fetch the bytes. Placement stops at the first failure; files
+    /// already linked stay linked, the same as a plain `link_into` loop.
+    pub async fn verify_and_link_many<I, P>(
+        &self,
+        hash: &ContentHash,
+        destinations: I,
+        policy: LinkPolicy,
+    ) -> Result<Option<Vec<LinkMethod>>, StorageError>
+    where
+        I: IntoIterator<Item = P>,
+        P: AsRef<Path>,
+    {
+        let destinations: Vec<PathBuf> = destinations
+            .into_iter()
+            .map(|destination| destination.as_ref().to_path_buf())
+            .collect();
+        if destinations.is_empty() {
+            return Ok(Some(Vec::new()));
+        }
+        let source = match self.path_for(hash).await {
+            Ok(path) => path,
+            Err(StorageError::ArtifactNotFound { .. }) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let expected = hash.clone();
+        tokio::task::spawn_blocking(move || {
+            verify_then_link(&source, &expected, &destinations, policy)
+        })
+        .await
+        .map_err(|error| StorageError::Utils(UtilsError::Join(error.to_string())))?
+    }
+
+    /// Place an object that [`CasStore::put_file`] or [`CasStore::put_reader`]
+    /// just returned, at one or many destinations, in one blocking hop.
+    ///
+    /// The record already says where the bytes live, so this skips the database
+    /// lookup that [`CasStore::link_into`] would repeat. The bytes were verified
+    /// by the put, so they are not rehashed here.
+    pub async fn link_record_many(
+        &self,
+        record: &ArtifactRecord,
+        destinations: &[PathBuf],
+        policy: LinkPolicy,
+    ) -> Result<Vec<LinkMethod>, StorageError> {
+        if destinations.is_empty() {
+            return Ok(Vec::new());
+        }
+        let source = self.resolve_record(record)?;
+        if !source.is_file() {
+            return Err(StorageError::ArtifactNotFound {
+                hash: format!("{}:{}", record.hash_algorithm, record.hash),
+            });
+        }
+        let destinations = destinations.to_vec();
+        tokio::task::spawn_blocking(move || {
+            let mut methods = Vec::with_capacity(destinations.len());
+            for destination in destinations {
+                methods.push(crate::links::link_into(&source, destination, policy)?);
+            }
+            Ok(methods)
+        })
+        .await
+        .map_err(|error| StorageError::Utils(UtilsError::Join(error.to_string())))?
+    }
+
     async fn put_locked(
         &self,
         temp: TempStream,
@@ -481,6 +555,24 @@ impl CasStore {
             }
         })
     }
+}
+
+/// Verify one stored object, then link it into every destination. Runs on the
+/// blocking pool so the rehash and the hardlinks never touch an async worker.
+fn verify_then_link(
+    source: &Path,
+    hash: &ContentHash,
+    destinations: &[PathBuf],
+    policy: LinkPolicy,
+) -> Result<Option<Vec<LinkMethod>>, StorageError> {
+    if !verify_file(source, hash).map_err(StorageError::from)? {
+        return Ok(None);
+    }
+    let mut methods = Vec::with_capacity(destinations.len());
+    for destination in destinations {
+        methods.push(crate::links::link_into(source, destination, policy)?);
+    }
+    Ok(Some(methods))
 }
 
 fn ensure_algorithm(algorithm: HashAlgorithm) -> Result<(), StorageError> {
@@ -914,5 +1006,84 @@ mod tests {
             StorageError::ArtifactNotFound { .. }
         ));
         assert!(cas.get(&hash).await.expect("get").is_none());
+    }
+
+    #[tokio::test]
+    async fn verify_and_link_many_places_one_object_at_every_path() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let cas = store(dir.path()).await;
+        let hash = sha256(DATA);
+        cas.put_reader(Some(&hash), DATA).await.expect("put");
+
+        let first = dir.path().join("materialized/a.bin");
+        let second = dir.path().join("materialized/nested/b.bin");
+        let methods = cas
+            .verify_and_link_many(
+                &hash,
+                [first.as_path(), second.as_path()],
+                LinkPolicy::HardLink,
+            )
+            .await
+            .expect("batch")
+            .expect("object is present");
+        assert_eq!(methods, vec![LinkMethod::HardLink; 2]);
+        assert_eq!(std::fs::read(&first).expect("read first"), DATA);
+        assert_eq!(std::fs::read(&second).expect("read second"), DATA);
+    }
+
+    #[tokio::test]
+    async fn verify_and_link_many_reports_a_missing_or_corrupt_object() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let cas = store(dir.path()).await;
+        let hash = sha256(DATA);
+        let destination = dir.path().join("materialized.bin");
+
+        let missing = cas
+            .verify_and_link_many(&hash, [destination.as_path()], LinkPolicy::Auto)
+            .await
+            .expect("batch");
+        assert!(missing.is_none());
+        assert!(!destination.exists());
+
+        cas.put_reader(Some(&hash), DATA).await.expect("put");
+        let stored = cas.path_for(&hash).await.expect("path");
+        std::fs::write(&stored, b"corrupted bytes!!").expect("corrupt object");
+        let corrupt = cas
+            .verify_and_link_many(&hash, [destination.as_path()], LinkPolicy::Auto)
+            .await
+            .expect("batch");
+        assert!(corrupt.is_none());
+        assert!(!destination.exists());
+    }
+
+    #[tokio::test]
+    async fn link_record_many_uses_the_record_without_a_lookup() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let cas = store(dir.path()).await;
+        let hash = sha256(DATA);
+        let record = cas.put_reader(Some(&hash), DATA).await.expect("put");
+
+        let first = dir.path().join("placed/a.bin");
+        let second = dir.path().join("placed/b.bin");
+        let methods = cas
+            .link_record_many(
+                &record,
+                &[first.clone(), second.clone()],
+                LinkPolicy::HardLink,
+            )
+            .await
+            .expect("place");
+        assert_eq!(methods, vec![LinkMethod::HardLink; 2]);
+        assert_eq!(std::fs::read(&first).expect("read first"), DATA);
+        assert_eq!(std::fs::read(&second).expect("read second"), DATA);
+
+        // a record whose bytes vanished is a typed not-found, not a silent copy
+        let stored = cas.path_for(&hash).await.expect("path");
+        std::fs::remove_file(stored).expect("remove object");
+        let error = cas
+            .link_record_many(&record, &[first], LinkPolicy::HardLink)
+            .await
+            .expect_err("missing bytes");
+        assert!(matches!(error, StorageError::ArtifactNotFound { .. }));
     }
 }

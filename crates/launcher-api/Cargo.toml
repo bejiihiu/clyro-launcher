@@ -8,11 +8,9 @@ repository.workspace = true
 description = "Stable facade and event stream consumed by the desktop UI"
 publish = false
 
-[lints.cargo]
-unused_dependencies = "allow"
-
 [dependencies]
 credential-store = { path = "../credential-store" }
+minecraft-auth = { path = "../minecraft-auth/crates/auth" }
 launcher-backup = { path = "../launcher-backup" }
 launcher-core = { path = "../launcher-core" }
 launcher-db = { path = "../launcher-db" }
@@ -27,32 +25,38 @@ launcher-storage = { path = "../launcher-storage" }
 launcher-utils = { path = "../launcher-utils" }
 pack-core = { path = "../pack-core" }
 pack-diff = { path = "../pack-diff" }
-pack-format-curseforge = { path = "../pack-format-curseforge" }
-pack-format-modrinth = { path = "../pack-format-modrinth" }
-pack-format-native = { path = "../pack-format-native" }
-pack-format-packwiz = { path = "../pack-format-packwiz" }
-pack-format-prism = { path = "../pack-format-prism" }
+pack-format-api = { path = "../pack-format-api" }
 pack-install = { path = "../pack-install" }
-pack-lock = { path = "../pack-lock" }
+pack-publish = { path = "../pack-publish" }
 pack-resolver = { path = "../pack-resolver" }
 pack-security = { path = "../pack-security" }
 pack-sync = { path = "../pack-sync" }
+pack-workflow = { path = "../pack-workflow" }
 provider-artifact-store = { path = "../provider-artifact-store" }
 provider-curseforge = { path = "../provider-curseforge" }
 provider-direct-http = { path = "../provider-direct-http" }
 provider-git = { path = "../provider-git" }
 provider-modrinth = { path = "../provider-modrinth" }
+repository-api = { path = "../repository-api" }
 repository-git = { path = "../repository-git" }
 repository-github = { path = "../repository-github" }
 repository-gitlab = { path = "../repository-gitlab" }
-directories.workspace = true
-futures.workspace = true
-humansize.workspace = true
+async-trait.workspace = true
 open.workspace = true
+semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 time.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+url.workspace = true
 uuid.workspace = true
+walkdir.workspace = true
+# level.dat is gzipped NBT; both crates are the maintained implementations
+flate2 = "1.1.11"
+fastnbt = "2.6.3"
+
+[dev-dependencies]
+tempfile.workspace = true
+zip.workspace = true

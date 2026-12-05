@@ -3,9 +3,13 @@
 //! Importing a `.mrpack` gives us SHA-1 and SHA-512 but not the SHA-256 that is
 //! our internal identity: that digest can only be computed after the file has
 //! actually been downloaded. A [`LockStage::Draft`] lock is allowed to carry
-//! artifacts without SHA-256, as long as an external hash (SHA-1 or SHA-512) can
-//! verify the download. Once every artifact is fetched, the draft is finalized
-//! into a [`LockStage::Final`] lock where SHA-256 is mandatory.
+//! artifacts without SHA-256 as long as some hash can still verify the download,
+//! and entries that are already final keep their SHA-256. A CurseForge manifest
+//! goes further and names files only by
+//! project/file id, so a draft artifact from a provider-resolvable source may have
+//! no hash and a zero size at all; the provider fills those in before finalization.
+//! Once every artifact is fetched, the draft is finalized into a
+//! [`LockStage::Final`] lock where SHA-256 and a real size are mandatory.
 //!
 //! The default is [`LockStage::Final`], which is what every document written
 //! before this stage existed already meant.

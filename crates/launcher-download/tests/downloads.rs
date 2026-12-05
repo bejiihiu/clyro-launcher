@@ -364,6 +364,63 @@ async fn cancellation_stops_the_transfer_and_removes_the_part() {
 }
 
 #[tokio::test]
+async fn unknown_length_chunked_body_aborts_at_the_cap() {
+    // endless chunked body, no Content-Length: only the running byte count can stop it
+    let server =
+        TestServer::start(|_| Response::new(200).endless(8 * 1024, Duration::from_millis(1))).await;
+    let dir = TempDir::new().expect("tempdir");
+    let mut cfg = config();
+    cfg.max_body_bytes = 32 * 1024;
+    let mgr = manager(dir.path(), cfg).await;
+    mgr.start().expect("start");
+
+    let destination = dir.path().join("endless.bin");
+    let id = mgr
+        .enqueue(DownloadTask::new(server.url("/endless"), &destination))
+        .await
+        .expect("enqueue");
+    assert_eq!(wait(&mgr, &id).await, DownloadState::Failed);
+    let snapshot = mgr.snapshot(&id).await.expect("snapshot");
+    assert!(
+        snapshot
+            .error
+            .as_deref()
+            .is_some_and(|text| text.contains("download limit")),
+        "unexpected error: {:?}",
+        snapshot.error
+    );
+    assert!(!destination.exists());
+    assert!(!dir.path().join("endless.bin.part").exists());
+}
+
+#[tokio::test]
+async fn declared_content_length_above_the_cap_is_rejected_before_reading() {
+    let server = TestServer::start(|_| Response::new(200).body(vec![7u8; 64 * 1024])).await;
+    let dir = TempDir::new().expect("tempdir");
+    let mut cfg = config();
+    cfg.max_body_bytes = 32 * 1024;
+    let mgr = manager(dir.path(), cfg).await;
+    mgr.start().expect("start");
+
+    let destination = dir.path().join("too-big.bin");
+    let id = mgr
+        .enqueue(DownloadTask::new(server.url("/too-big"), &destination))
+        .await
+        .expect("enqueue");
+    assert_eq!(wait(&mgr, &id).await, DownloadState::Failed);
+    let snapshot = mgr.snapshot(&id).await.expect("snapshot");
+    assert!(
+        snapshot
+            .error
+            .as_deref()
+            .is_some_and(|text| text.contains("download limit")),
+        "unexpected error: {:?}",
+        snapshot.error
+    );
+    assert!(!destination.exists());
+}
+
+#[tokio::test]
 async fn hash_mismatch_cleans_up() {
     let server = TestServer::start(|_| Response::new(200).body(b"actual bytes".to_vec())).await;
     let dir = TempDir::new().expect("tempdir");

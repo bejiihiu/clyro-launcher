@@ -1,0 +1,28 @@
+[package]
+name = "pack-format-curseforge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "CurseForge modpack ZIP import and export"
+publish = false
+
+[dependencies]
+pack-format-api = { path = "../pack-format-api" }
+pack-lock = { path = "../pack-lock" }
+launcher-utils = { path = "../launcher-utils" }
+pack-core = { path = "../pack-core" }
+pack-security = { path = "../pack-security" }
+async-trait.workspace = true
+hex.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

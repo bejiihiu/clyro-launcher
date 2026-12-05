@@ -378,6 +378,7 @@ mod tests {
             hashes: ArtifactHashes::from_sha256(sha256),
             distribution_allowed: true,
             url: Some("https://cdn.example.org/sodium.jar".into()),
+            local_path: None,
             side: Side::Both,
         }
     }

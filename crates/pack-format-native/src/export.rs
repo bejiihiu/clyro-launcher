@@ -11,8 +11,8 @@ use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 
 use launcher_utils::{
-    TEMP_PREFIX, atomic_replace, atomic_write, case_fold_key, safe_join, unique_temp_name,
-    validate_relative_path,
+    TEMP_PREFIX, atomic_replace, atomic_write, canonicalize_within, case_fold_key, safe_join,
+    unique_temp_name, validate_relative_path,
 };
 use pack_core::{DependencyOrigin, PackManifest, io as pack_io, validation};
 use pack_format_api::{
@@ -69,10 +69,12 @@ pub(crate) fn export_blocking(
     pack: &ResolvedPack,
     options: ExportOptions,
 ) -> Result<ExportArtifact, FormatError> {
+    // run this first so a credential URL gets the specific error, not the generic
+    // schema/URL complaint from validation
+    ensure_no_credentials(pack)?;
     validation::validate_manifest(&pack.manifest)?;
     validation::validate_lock(&pack.lock)?;
     validation::validate_pair(&pack.manifest, &pack.lock)?;
-    ensure_no_credentials(pack)?;
 
     let report = build_loss_report(pack, &options);
     report.enforce(&options)?;
@@ -362,8 +364,11 @@ fn write_directory(
             }
         })?;
         if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent).map_err(|source| FormatError::Io {
-                path: parent.to_path_buf(),
+            // resolve the whole parent chain first: a symlinked subdir planted in
+            // an allowed existing destination must not redirect the write outside
+            let contained = canonicalize_within(directory, parent)?;
+            fs::create_dir_all(&contained).map_err(|source| FormatError::Io {
+                path: contained.clone(),
                 source,
             })?;
         }
@@ -593,15 +598,27 @@ fn ensure_no_credentials(pack: &ResolvedPack) -> Result<(), FormatError> {
     }
 
     for (field, value) in urls {
-        if let Ok(parsed) = Url::parse(value)
-            && (!parsed.username().is_empty() || parsed.password().is_some())
-        {
+        if has_credentials(value) {
             return Err(FormatError::EmbeddedCredentials {
                 field: field.to_owned(),
             });
         }
     }
     Ok(())
+}
+
+/// True when a URL carries a password (or, for http(s), a token in the user slot).
+///
+/// A bare user name is legitimate for `ssh://git@host`; only http(s) treats the
+/// user slot as a credential, and a password is never acceptable anywhere.
+fn has_credentials(value: &str) -> bool {
+    match Url::parse(value) {
+        Ok(url) => {
+            url.password().is_some()
+                || (matches!(url.scheme(), "http" | "https") && !url.username().is_empty())
+        }
+        Err(_) => false,
+    }
 }
 
 #[cfg(test)]
@@ -657,5 +674,45 @@ mod tests {
         Url::parse(value)
             .map(|url| !url.username().is_empty() || url.password().is_some())
             .unwrap_or(false)
+    }
+
+    #[test]
+    fn write_directory_rejects_a_symlinked_parent() {
+        let dir = tempfile::tempdir().expect("temp");
+        let root = dir.path().join("out");
+        let outside = dir.path().join("outside");
+        std::fs::create_dir_all(&root).expect("root");
+        std::fs::create_dir_all(&outside).expect("outside");
+        if create_dir_symlink(&outside, &root.join("mods")).is_err() {
+            // windows without developer mode cannot create symlinks; skip
+            return;
+        }
+        let entries = vec![OutputEntry {
+            path: "mods/a.jar".to_owned(),
+            payload: Payload::Bytes(b"payload".to_vec()),
+        }];
+        write_directory(&root, &entries, true).expect_err("symlinked parent escapes");
+        assert!(
+            !outside.join("a.jar").exists(),
+            "the write followed the planted symlink"
+        );
+    }
+
+    #[cfg(unix)]
+    fn create_dir_symlink(target: &Path, link: &Path) -> std::io::Result<()> {
+        std::os::unix::fs::symlink(target, link)
+    }
+
+    #[cfg(windows)]
+    fn create_dir_symlink(target: &Path, link: &Path) -> std::io::Result<()> {
+        std::os::windows::fs::symlink_dir(target, link)
+    }
+
+    #[cfg(not(any(unix, windows)))]
+    fn create_dir_symlink(_target: &Path, _link: &Path) -> std::io::Result<()> {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "directory symlinks are not supported on this platform",
+        ))
     }
 }

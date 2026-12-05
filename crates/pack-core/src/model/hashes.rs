@@ -103,36 +103,72 @@ pub fn validate_hashes(item: &str, hashes: &ArtifactHashes) -> Result<(), PackEr
     Ok(())
 }
 
+/// Validates every hash that is present, without requiring SHA-256.
+///
+/// Dependency declarations may carry a partial hash set: a remote artifact-store
+/// object can be pinned by SHA-1 alone until the download computes its identity
+/// digest. Empty sets are valid here; the caller decides whether at least one
+/// digest is required.
+pub fn validate_optional_hashes(item: &str, hashes: &ArtifactHashes) -> Result<(), PackError> {
+    if let Some(sha256) = hashes.sha256.as_deref() {
+        validate_hash(item, "sha256", sha256)?;
+    }
+    if let Some(sha1) = hashes.sha1.as_deref() {
+        validate_hash(item, "sha1", sha1)?;
+    }
+    if let Some(sha512) = hashes.sha512.as_deref() {
+        validate_hash(item, "sha512", sha512)?;
+    }
+    Ok(())
+}
+
 /// Validates a hash set according to the lock stage.
 ///
 /// A final lock is exactly [`validate_hashes`]. A draft lock may omit SHA-256,
 /// because that digest only exists after the download, but it must still carry at
-/// least one external hash (SHA-1 or SHA-512) that can verify the bytes. Without
-/// either there is nothing to check the download against, so the draft is
-/// rejected instead of quietly becoming unverifiable.
+/// least one hash that can verify the bytes. SHA-256 itself counts: a draft is a
+/// whole-lock stage, so a mixed draft can already have final identity digests on
+/// some entries while others wait for their download. Without any hash there is
+/// nothing to check the download against, so the draft is rejected instead of
+/// quietly becoming unverifiable.
+///
+/// This strict form is for entries that are not resolved by a provider. See
+/// [`validate_hashes_for_source`] for the provider-aware rule.
 pub fn validate_hashes_for_stage(
     item: &str,
     hashes: &ArtifactHashes,
     stage: LockStage,
 ) -> Result<(), PackError> {
+    validate_hashes_for_source(item, hashes, stage, false)
+}
+
+/// Validates a hash set for `stage`, allowing a provider to resolve it later.
+///
+/// `provider_resolvable` is true for id-based sources (Modrinth, CurseForge, Git,
+/// ArtifactStore): the provider will return the real bytes, so a draft may carry
+/// no hash at all. A direct URL still needs a hash, and an embedded file already
+/// has bytes, so both keep the strict rule.
+pub fn validate_hashes_for_source(
+    item: &str,
+    hashes: &ArtifactHashes,
+    stage: LockStage,
+    provider_resolvable: bool,
+) -> Result<(), PackError> {
     match stage {
         LockStage::Final => validate_hashes(item, hashes),
         LockStage::Draft => {
-            if hashes.sha1.is_none() && hashes.sha512.is_none() {
-                return Err(PackError::UnverifiableDraftHash {
-                    item: item.to_owned(),
-                });
+            if hashes.is_empty() {
+                return if provider_resolvable {
+                    Ok(())
+                } else {
+                    Err(PackError::UnverifiableDraftHash {
+                        item: item.to_owned(),
+                    })
+                };
             }
-            if let Some(sha256) = hashes.sha256.as_deref() {
-                validate_hash(item, "sha256", sha256)?;
-            }
-            if let Some(sha1) = hashes.sha1.as_deref() {
-                validate_hash(item, "sha1", sha1)?;
-            }
-            if let Some(sha512) = hashes.sha512.as_deref() {
-                validate_hash(item, "sha512", sha512)?;
-            }
-            Ok(())
+            // at least one digest is present, so the eventual download is
+            // verifiable; check whatever the entry carries
+            validate_optional_hashes(item, hashes)
         }
     }
 }
@@ -186,10 +222,17 @@ mod tests {
     }
 
     #[test]
-    fn draft_without_any_external_hash_is_rejected() {
-        let no_external = ArtifactHashes::from_sha256(SHA256);
-        let error = validate_hashes_for_stage("draft", &no_external, LockStage::Draft)
-            .expect_err("nothing to verify the download against");
+    fn draft_accepts_any_hash_and_rejects_none() {
+        // sha256 alone is a perfectly good verification hash; a mixed draft can
+        // already have identity digests on some entries
+        let sha256_only = ArtifactHashes::from_sha256(SHA256);
+        validate_hashes_for_stage("draft", &sha256_only, LockStage::Draft)
+            .expect("sha256 verifies the download on its own");
+
+        // no digest at all is still unverifiable
+        let error =
+            validate_hashes_for_stage("draft", &ArtifactHashes::default(), LockStage::Draft)
+                .expect_err("nothing to verify the download against");
         assert_eq!(error.code(), "unverifiable_draft_hash");
 
         let sha1_only = ArtifactHashes {
@@ -197,5 +240,40 @@ mod tests {
             ..ArtifactHashes::default()
         };
         validate_hashes_for_stage("draft", &sha1_only, LockStage::Draft).expect("sha1 is enough");
+    }
+
+    #[test]
+    fn provider_resolvable_draft_may_have_no_hash_at_all() {
+        validate_hashes_for_source("draft", &ArtifactHashes::default(), LockStage::Draft, true)
+            .expect("provider resolves the bytes");
+        let error =
+            validate_hashes_for_source("final", &ArtifactHashes::default(), LockStage::Final, true)
+                .expect_err("final still needs sha256");
+        assert_eq!(error.code(), "missing_hash");
+        assert_eq!(
+            validate_hashes_for_source(
+                "draft",
+                &ArtifactHashes::default(),
+                LockStage::Draft,
+                false
+            )
+            .expect_err("direct needs a hash")
+            .code(),
+            "unverifiable_draft_hash"
+        );
+    }
+
+    #[test]
+    fn provider_resolvable_draft_still_validates_present_hashes() {
+        let hashes = ArtifactHashes {
+            sha1: Some("not-hex".to_owned()),
+            ..ArtifactHashes::default()
+        };
+        assert_eq!(
+            validate_hashes_for_source("draft", &hashes, LockStage::Draft, true)
+                .expect_err("bad sha1")
+                .code(),
+            "invalid_hash"
+        );
     }
 }

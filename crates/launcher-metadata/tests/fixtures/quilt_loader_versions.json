@@ -1,0 +1,38 @@
+[
+  {
+    "maven": "org.quiltmc:quilt-loader:0.31.0-beta.6",
+    "version": "0.31.0-beta.6",
+    "build": 6,
+    "separator": ".",
+    "file_size": 3221767,
+    "hashes": {
+      "sha1": "d6f287f4620e9973c3ca7694a180586bb79092e7",
+      "sha256": "f14bf8d5ec41be892f161526d2bc509ef3f7eea4184ce02d071b818fe56ab5ee",
+      "sha512": "5cbbe32437ad5ccd45f550f84dac06be9673b39a5579f840229b9e506548247ef6d22b58c3206217f9a20a2b1f30c75e16b7b82a572c86ed1073852126c43dbf"
+    }
+  },
+  {
+    "maven": "org.quiltmc:quilt-loader:0.30.2",
+    "version": "0.30.2",
+    "build": 2,
+    "separator": ".",
+    "file_size": 3159782,
+    "hashes": {
+      "sha1": "6d9a96b5d366ea2d7c008a182c5148080dadfacb",
+      "sha256": "273033b1e92793e87f4800b02c6f3d8a89e14cbb71a8087a1f008837f24ab945",
+      "sha512": "d84fa34920adbbadd8e55522c96d006d512ba551c1a1392e0ddc47e31470f3fcb2caf6e1ad8e3a1661bd4419795f1366b9667fd718e24707db056435d59e953b"
+    }
+  },
+  {
+    "maven": "org.quiltmc:quilt-loader:0.31.0-beta.5",
+    "version": "0.31.0-beta.5",
+    "build": 5,
+    "separator": ".",
+    "file_size": 3220296,
+    "hashes": {
+      "sha1": "755df0a9a17f43fa21a021deb9e4de9baf962d74",
+      "sha256": "21d977a92e395a989035df9812ad9c04d8c59fa5d779f57c7d23dd3f690e0af1",
+      "sha512": "29558cec011a5e7beb5782673d291aeda251f76d3252104b026c8932ba7fd2a8f4119e9ad6c5b7295aa8c15c9a2e8c17381be8739887df7334f4f8910f3aeb7b"
+    }
+  }
+]

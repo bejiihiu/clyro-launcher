@@ -62,6 +62,8 @@ fn provider_dependency() -> Dependency {
         target: "mods/sodium.jar".to_owned(),
         side: Side::Client,
         relation: DependencyRelation::Required,
+        size: None,
+        hashes: ArtifactHashes::default(),
     }
 }
 
@@ -76,6 +78,8 @@ fn embedded_dependency() -> Dependency {
         target: "config/bundle.bin".to_owned(),
         side: Side::Both,
         relation: DependencyRelation::Required,
+        size: None,
+        hashes: ArtifactHashes::default(),
     }
 }
 

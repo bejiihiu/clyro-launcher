@@ -57,6 +57,11 @@ const RESERVED_NAMES: &[&str] = &[
     "LPT\u{00B9}",
     "LPT\u{00B2}",
     "LPT\u{00B3}",
+    // console pseudo-devices and the legacy clock device; Windows opens these
+    // as devices instead of creating files with that name
+    "CONIN$",
+    "CONOUT$",
+    "CLOCK$",
 ];
 
 fn path_error(path: &Path, reason: PathError) -> UtilsError {
@@ -323,6 +328,9 @@ mod tests {
             "com9.log",
             "LPT1.tar.gz",
             "COM\u{00B9}",
+            "CONIN$",
+            "conout$.txt",
+            "CLOCK$.log",
             "foo.",
             "foo ",
             "a/b./c",

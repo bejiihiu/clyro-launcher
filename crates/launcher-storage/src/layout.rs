@@ -10,7 +10,7 @@
 //! <data root>/
 //!   instances/
 //!   storage/objects/<sha256|sha1>/<first2>/<rest>
-//!   storage/assets/objects/<first2>/<rest>
+//!   storage/assets/objects/<first2>/<full sha1>
 //!   storage/assets/indexes/<index>.json
 //!   storage/libraries/<group dirs>/<artifact>/<version>/<file>
 //!   storage/versions/vanilla/<id>/
@@ -346,13 +346,13 @@ pub fn object_path(
 
 /// Path of an asset object relative to its `assets` category root.
 ///
-/// The index files live in `indexes/`, this helper is only for `objects/`.
+/// Minecraft names the object file with the full digest and only shards the
+/// directory by the first two characters: `objects/<2>/<full hash>`. Use the
+/// full hash here; the installer and the game agree on it.
 pub fn asset_relative_path(hash: &ContentHash) -> Result<PathBuf, StorageError> {
     validate_hash(hash)?;
-    let body = &hash.hex;
-    let first = &body[..2];
-    let rest = &body[2..];
-    normalize(&Path::new("objects").join(first).join(rest))
+    let first = &hash.hex[..2];
+    normalize(&Path::new("objects").join(first).join(&hash.hex))
 }
 
 /// Absolute asset object path under an `assets` category root.
@@ -608,7 +608,9 @@ mod tests {
         let path = asset_path(root, &hash(HashAlgorithm::Sha256, SHA256_ABC)).expect("asset");
         assert_eq!(
             path,
-            root.join("objects/ba/7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+            root.join(
+                "objects/ba/ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+            )
         );
 
         let index = asset_index_path(root, "1.21").expect("index");

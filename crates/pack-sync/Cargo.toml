@@ -1,0 +1,29 @@
+[package]
+name = "pack-sync"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Three-way synchronization between a pack release, an instance and local user changes"
+publish = false
+
+[dependencies]
+launcher-utils = { path = "../launcher-utils" }
+pack-core = { path = "../pack-core" }
+pack-diff = { path = "../pack-diff" }
+pack-lock = { path = "../pack-lock" }
+async-trait.workspace = true
+diffy = "0.5.2"
+globset = "0.4.22"
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+walkdir.workspace = true
+
+[dev-dependencies]
+semver.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true

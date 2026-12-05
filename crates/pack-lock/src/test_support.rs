@@ -57,6 +57,8 @@ pub(crate) fn manifest_with_dependency(id: &str, target: &str) -> PackManifest {
         target: target.to_owned(),
         side: Side::Both,
         relation: DependencyRelation::Required,
+        size: None,
+        hashes: ArtifactHashes::default(),
     });
     manifest
 }

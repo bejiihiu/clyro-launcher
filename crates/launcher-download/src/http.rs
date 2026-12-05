@@ -9,6 +9,7 @@
 //! this module knows whether the bytes came from reqwest or a socket in a test.
 
 use std::num::NonZeroU32;
+use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
@@ -33,7 +34,7 @@ pub const USER_AGENT: &str = concat!(
 );
 
 /// Client-wide HTTP configuration.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct HttpConfig {
     /// Value of the `User-Agent` header.
     pub user_agent: String,
@@ -43,6 +44,16 @@ pub struct HttpConfig {
     pub read_timeout: Duration,
     /// Redirects followed before the request fails.
     pub max_redirects: usize,
+    /// Hard ceiling on one response body. A server that declares a larger
+    /// `Content-Length`, or streams past it without a length, is rejected instead
+    /// of filling the disk. Default is 8 GiB.
+    pub max_body_bytes: u64,
+    /// Optional proxy URL. Accepted schemes are `http`, `https` and `socks5h`
+    /// (`socks5` is accepted too). `None` keeps reqwest's platform proxy behaviour.
+    ///
+    /// A URL may carry `user:password@`; it is used for proxy authentication and
+    /// never appears in `Debug`, logs or events.
+    pub proxy: Option<String>,
 }
 
 impl Default for HttpConfig {
@@ -52,9 +63,76 @@ impl Default for HttpConfig {
             connect_timeout: Duration::from_secs(10),
             read_timeout: Duration::from_secs(30),
             max_redirects: 5,
+            max_body_bytes: DEFAULT_MAX_BODY_BYTES,
+            proxy: None,
         }
     }
 }
+
+impl std::fmt::Debug for HttpConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HttpConfig")
+            .field("user_agent", &self.user_agent)
+            .field("connect_timeout", &self.connect_timeout)
+            .field("read_timeout", &self.read_timeout)
+            .field("max_redirects", &self.max_redirects)
+            .field("max_body_bytes", &self.max_body_bytes)
+            .field("proxy", &self.proxy.as_deref().map(redact_proxy))
+            .finish()
+    }
+}
+
+/// Why a proxy URL was rejected before a client could be built.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum ProxyUrlError {
+    /// The text is not an absolute URL.
+    #[error("proxy URL is not a valid absolute URL")]
+    Invalid,
+    /// The scheme is not one of the supported proxy transports.
+    #[error("proxy URL must use http, https, socks5h or socks5")]
+    UnsupportedScheme,
+    /// A URL without a host cannot be dialled.
+    #[error("proxy URL must name a host")]
+    MissingHost,
+    /// Proxies have no query or fragment semantics.
+    #[error("proxy URL must not contain a query or fragment")]
+    ForbiddenComponent,
+}
+
+/// Validate a proxy endpoint.
+///
+/// `socks5h` resolves target hostnames through the proxy; `socks5` resolves them
+/// locally. Both are accepted, as are plain `http`/`https` forward proxies.
+pub fn validate_proxy_url(raw: &str) -> Result<Url, ProxyUrlError> {
+    let url = Url::parse(raw).map_err(|_| ProxyUrlError::Invalid)?;
+    if !matches!(url.scheme(), "http" | "https" | "socks5h" | "socks5") {
+        return Err(ProxyUrlError::UnsupportedScheme);
+    }
+    if url.host().is_none() {
+        return Err(ProxyUrlError::MissingHost);
+    }
+    if url.query().is_some() || url.fragment().is_some() {
+        return Err(ProxyUrlError::ForbiddenComponent);
+    }
+    Ok(url)
+}
+
+/// Render a proxy URL without credentials, path, query or fragment.
+pub fn redact_proxy(raw: &str) -> String {
+    match Url::parse(raw) {
+        Ok(url) => {
+            let host = url.host_str().unwrap_or("<unknown>");
+            match url.port() {
+                Some(port) => format!("{}://{host}:{port}", url.scheme()),
+                None => format!("{}://{host}", url.scheme()),
+            }
+        }
+        Err(_) => "<invalid proxy>".to_owned(),
+    }
+}
+
+/// Default response-body ceiling: 8 GiB.
+pub const DEFAULT_MAX_BODY_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 
 /// One GET request. A `range_start` of `Some(n)` asks for `bytes=n-`.
 #[derive(Debug, Clone)]
@@ -149,6 +227,12 @@ pub enum TransportError {
     /// Redirect budget exhausted.
     #[error("too many redirects")]
     RedirectLimit,
+    /// The response declares or streams more bytes than the configured ceiling.
+    #[error("response body exceeds the {limit} byte download limit")]
+    BodyTooLarge {
+        /// Configured ceiling.
+        limit: u64,
+    },
     /// A header name or value was rejected before sending.
     #[error("invalid request: {reason}")]
     InvalidRequest {
@@ -160,6 +244,12 @@ pub enum TransportError {
     Client {
         /// Error text.
         message: String,
+    },
+    /// The configured proxy URL was rejected.
+    #[error("invalid proxy URL: {reason}")]
+    InvalidProxy {
+        /// Why the URL was rejected.
+        reason: String,
     },
 }
 
@@ -183,27 +273,94 @@ impl TransportError {
 pub trait Transport: Send + Sync {
     /// Send a GET request and return the streaming response.
     async fn get(&self, request: HttpRequest) -> Result<HttpResponse, TransportError>;
+
+    /// Redacted proxy endpoint this transport routes through, if any.
+    ///
+    /// Credentials, query strings and fragments are never included; the value is
+    /// safe for a settings snapshot and for logs.
+    fn proxy_endpoint(&self) -> Option<String> {
+        None
+    }
+}
+
+/// Whether a redirect chain may follow `next`.
+///
+/// Link-local (cloud metadata) is refused even from loopback; a chain that
+/// started outside the machine/LAN may not enter it. A chain that started on
+/// HTTPS may not drop to plain HTTP either (a local mirror redirecting between
+/// loopback ports is the exception).
+fn redirect_target_allowed(previous: &[Url], next: &Url) -> bool {
+    let Some(host) = next.host_str() else {
+        return false;
+    };
+    if launcher_utils::is_link_local_host(host)
+        || launcher_utils::redirect_enters_local(previous.iter().filter_map(Url::host_str), host)
+    {
+        return false;
+    }
+    if next.scheme() == "http" && previous.iter().any(|url| url.scheme() == "https") {
+        return launcher_utils::is_loopback_host(host);
+    }
+    true
 }
 
 /// Production reqwest client.
 #[derive(Debug, Clone)]
 pub struct HttpTransport {
     client: reqwest::Client,
+    max_body_bytes: u64,
+    proxy: Option<String>,
 }
 
 impl HttpTransport {
     /// Build a client from explicit configuration.
     pub fn new(config: HttpConfig) -> Result<Self, TransportError> {
-        let client = reqwest::Client::builder()
+        let max_redirects = config.max_redirects;
+        let max_body_bytes = config.max_body_bytes;
+        let proxy = config.proxy.as_deref().map(redact_proxy);
+        let mut builder = reqwest::Client::builder()
             .user_agent(&config.user_agent)
             .connect_timeout(config.connect_timeout)
             .read_timeout(config.read_timeout)
-            .redirect(redirect::Policy::limited(config.max_redirects))
-            .build()
-            .map_err(|error| TransportError::Client {
-                message: error.without_url().to_string(),
+            // a bounded chain that also refuses to jump from a public origin
+            // into loopback/link-local/private space (SSRF via redirect) and to
+            // drop from HTTPS to plain HTTP
+            .redirect(redirect::Policy::custom(move |attempt| {
+                if attempt.previous().len() > max_redirects {
+                    return attempt.error("too many redirects");
+                }
+                let next = attempt.url();
+                if !redirect_target_allowed(attempt.previous(), next) {
+                    let downgrade = next.scheme() == "http"
+                        && attempt.previous().iter().any(|url| url.scheme() == "https")
+                        && !launcher_utils::is_loopback_host(next.host_str().unwrap_or_default());
+                    return attempt.error(if downgrade {
+                        "refusing a redirect that downgrades to plain HTTP"
+                    } else {
+                        "refusing a redirect into a local or private address"
+                    });
+                }
+                attempt.follow()
+            }));
+        if let Some(raw) = &config.proxy {
+            let url = validate_proxy_url(raw).map_err(|error| TransportError::InvalidProxy {
+                reason: error.to_string(),
             })?;
-        Ok(Self { client })
+            let proxy = reqwest::Proxy::all(url.as_str()).map_err(|error| {
+                TransportError::InvalidProxy {
+                    reason: error.without_url().to_string(),
+                }
+            })?;
+            builder = builder.proxy(proxy);
+        }
+        let client = builder.build().map_err(|error| TransportError::Client {
+            message: error.without_url().to_string(),
+        })?;
+        Ok(Self {
+            client,
+            max_body_bytes,
+            proxy,
+        })
     }
 
     /// Build a client with the launcher defaults.
@@ -236,6 +393,11 @@ impl Transport for HttpTransport {
         let status = response.status().as_u16();
         let headers = response.headers();
         let content_length = response.content_length();
+        if content_length.is_some_and(|length| length > self.max_body_bytes) {
+            return Err(TransportError::BodyTooLarge {
+                limit: self.max_body_bytes,
+            });
+        }
         let content_range = header_string(headers, CONTENT_RANGE)
             .as_deref()
             .and_then(parse_content_range);
@@ -256,6 +418,10 @@ impl Transport for HttpTransport {
             body,
         })
     }
+
+    fn proxy_endpoint(&self) -> Option<String> {
+        self.proxy.clone()
+    }
 }
 
 /// Per-host request-start rate limiter.
@@ -263,30 +429,71 @@ impl Transport for HttpTransport {
 /// The scheduler already caps how many transfers run per host; this additionally
 /// spaces out request starts (including retries) so a burst of small files does
 /// not hammer one origin.
+///
+/// The gate is live: [`RateGate::set_rate`] swaps the limiter without touching a
+/// request that already started, and a caller that is already waiting keeps the
+/// limiter it captured (so raising the rate helps the next request, lowering it
+/// never cancels one in flight).
 pub struct RateGate {
-    limiter: Option<RateLimiter<String, DefaultKeyedStateStore<String>, DefaultClock>>,
+    state: RwLock<GateState>,
+}
+
+struct GateState {
+    rate: Option<NonZeroU32>,
+    limiter: Option<Arc<RateLimiter<String, DefaultKeyedStateStore<String>, DefaultClock>>>,
 }
 
 impl RateGate {
     /// `None` means unlimited; otherwise at most `rate` request starts per second per host.
     pub fn new(rate_per_second: Option<NonZeroU32>) -> Self {
         Self {
-            limiter: rate_per_second.map(|rate| RateLimiter::keyed(Quota::per_second(rate))),
+            state: RwLock::new(GateState {
+                rate: rate_per_second,
+                limiter: rate_per_second
+                    .map(|rate| Arc::new(RateLimiter::keyed(Quota::per_second(rate)))),
+            }),
         }
+    }
+
+    /// Replace the request-start rate at runtime. `None` removes the gate.
+    pub fn set_rate(&self, rate_per_second: Option<NonZeroU32>) {
+        let mut state = self.write();
+        state.rate = rate_per_second;
+        state.limiter =
+            rate_per_second.map(|rate| Arc::new(RateLimiter::keyed(Quota::per_second(rate))));
+    }
+
+    /// Current configured rate, if any.
+    pub fn rate(&self) -> Option<NonZeroU32> {
+        self.read().rate
     }
 
     /// Wait until one request for `host` may start.
     pub async fn acquire(&self, host: &str) {
-        if let Some(limiter) = &self.limiter {
+        // clone the Arc out before awaiting so a concurrent set_rate can swap it
+        let limiter = self.read().limiter.clone();
+        if let Some(limiter) = limiter {
             limiter.until_key_ready(&host.to_owned()).await;
         }
+    }
+
+    fn read(&self) -> RwLockReadGuard<'_, GateState> {
+        self.state
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn write(&self) -> RwLockWriteGuard<'_, GateState> {
+        self.state
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
 impl std::fmt::Debug for RateGate {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RateGate")
-            .field("limited", &self.limiter.is_some())
+            .field("rate", &self.read().rate)
             .finish()
     }
 }
@@ -371,5 +578,111 @@ mod tests {
     async fn rate_gate_without_limit_never_waits() {
         let gate = RateGate::new(None);
         gate.acquire("example.com").await;
+    }
+
+    #[test]
+    fn proxy_url_accepts_only_supported_transports() {
+        for raw in [
+            "http://127.0.0.1:8080",
+            "https://proxy.example:8443",
+            "socks5h://127.0.0.1:1080",
+            "socks5://127.0.0.1:1080",
+        ] {
+            assert!(validate_proxy_url(raw).is_ok(), "{raw} should be accepted");
+        }
+        for raw in [
+            "ftp://proxy.example",
+            "file:///tmp/socket",
+            "not a url",
+            "http://",
+            "http://proxy.example/?x=1",
+            "http://proxy.example/#frag",
+        ] {
+            assert!(validate_proxy_url(raw).is_err(), "{raw} should be rejected");
+        }
+    }
+
+    #[test]
+    fn proxy_url_never_leaks_credentials() {
+        assert_eq!(
+            redact_proxy("http://user:secret@127.0.0.1:8080/path?x=1"),
+            "http://127.0.0.1:8080"
+        );
+        let config = HttpConfig {
+            proxy: Some("socks5h://user:secret@127.0.0.1:1080".to_owned()),
+            ..HttpConfig::default()
+        };
+        let rendered = format!("{config:?}");
+        assert!(!rendered.contains("secret"));
+        assert!(rendered.contains("socks5h://127.0.0.1:1080"));
+    }
+
+    #[test]
+    fn transport_rejects_an_invalid_proxy() {
+        let error = HttpTransport::new(HttpConfig {
+            proxy: Some("ftp://proxy.example".to_owned()),
+            ..HttpConfig::default()
+        })
+        .expect_err("ftp proxy must be rejected");
+        assert!(matches!(error, TransportError::InvalidProxy { .. }));
+    }
+
+    #[test]
+    fn redirects_stay_on_https_and_away_from_local_space() {
+        let https_origin = Url::parse("https://cdn.example.org/pack.zip").expect("url");
+        let https = Url::parse("https://mirror.example.org/pack.zip").expect("url");
+        assert!(redirect_target_allowed(
+            std::slice::from_ref(&https_origin),
+            &https
+        ));
+
+        let downgrade = Url::parse("http://mirror.example.org/pack.zip").expect("url");
+        assert!(!redirect_target_allowed(
+            std::slice::from_ref(&https_origin),
+            &downgrade
+        ));
+        // a chain that started on plain HTTP (loopback mirror) may stay there
+        let http_origin = Url::parse("http://127.0.0.1:8080/pack.zip").expect("url");
+        assert!(redirect_target_allowed(
+            std::slice::from_ref(&http_origin),
+            &downgrade
+        ));
+
+        let private = Url::parse("http://10.0.0.5/pack.zip").expect("url");
+        assert!(!redirect_target_allowed(
+            std::slice::from_ref(&https_origin),
+            &private
+        ));
+
+        let metadata = Url::parse("http://169.254.169.254/latest").expect("url");
+        let loopback = Url::parse("http://127.0.0.1:8080/x").expect("url");
+        assert!(!redirect_target_allowed(
+            std::slice::from_ref(&loopback),
+            &metadata
+        ));
+    }
+
+    #[test]
+    fn transport_accepts_every_supported_proxy_scheme() {
+        for raw in [
+            "http://127.0.0.1:8080",
+            "https://127.0.0.1:8080",
+            "socks5h://127.0.0.1:1080",
+        ] {
+            HttpTransport::new(HttpConfig {
+                proxy: Some(raw.to_owned()),
+                ..HttpConfig::default()
+            })
+            .unwrap_or_else(|error| panic!("{raw} should build: {error}"));
+        }
+        let transport = HttpTransport::new(HttpConfig {
+            proxy: Some("http://user:secret@127.0.0.1:8080".to_owned()),
+            ..HttpConfig::default()
+        })
+        .expect("proxy transport");
+        assert_eq!(
+            transport.proxy_endpoint().as_deref(),
+            Some("http://127.0.0.1:8080")
+        );
     }
 }

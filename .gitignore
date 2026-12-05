@@ -1,6 +1,11 @@
 /target
 /**/target
 
+# local secrets
+.env
+.env.*
+!.env.example
+
 # local editor junk
 .idea/
 .vscode/

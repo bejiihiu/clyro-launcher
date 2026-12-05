@@ -8,21 +8,29 @@ repository.workspace = true
 description = "Structured logging, integrity scanning, repair reports and runtime metrics"
 publish = false
 
-[lints.cargo]
-unused_dependencies = "allow"
-
 [dependencies]
+launcher-cache = { path = "../launcher-cache" }
 launcher-core = { path = "../launcher-core" }
 launcher-db = { path = "../launcher-db" }
+launcher-download = { path = "../launcher-download" }
 launcher-storage = { path = "../launcher-storage" }
 launcher-utils = { path = "../launcher-utils" }
+hex.workspace = true
 humansize.workspace = true
+regex = "1.13.2"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+sysinfo = { version = "0.37.2", default-features = false, features = ["system"] }
 thiserror.workspace = true
-time.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-appender.workspace = true
 tracing-subscriber.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+bytes.workspace = true
+futures.workspace = true
+tempfile.workspace = true

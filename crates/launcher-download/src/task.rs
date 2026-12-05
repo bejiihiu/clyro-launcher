@@ -575,6 +575,13 @@ pub enum DownloadError {
         actual: u64,
     },
 
+    /// The body is larger than the configured download ceiling.
+    #[error("response body exceeds the {limit} byte download limit")]
+    BodyTooLarge {
+        /// Configured ceiling.
+        limit: u64,
+    },
+
     /// The user cancelled the task.
     #[error("download was cancelled")]
     Cancelled,
@@ -642,6 +649,20 @@ pub enum DownloadError {
     /// The HTTP client could not be built.
     #[error("could not create the HTTP client: {0}")]
     Client(String),
+
+    /// The configured proxy URL was rejected.
+    #[error("invalid proxy URL: {reason}")]
+    InvalidProxy {
+        /// Why it was rejected.
+        reason: String,
+    },
+
+    /// Live concurrency/rate limits were rejected.
+    #[error("invalid download limits: {reason}")]
+    InvalidLimits {
+        /// Why they were rejected.
+        reason: String,
+    },
 }
 
 impl DownloadError {
@@ -650,7 +671,9 @@ impl DownloadError {
         match self {
             Self::InvalidUrl { .. }
             | Self::InvalidDestination { .. }
-            | Self::InvalidHash { .. } => ErrorCategory::InvalidInput,
+            | Self::InvalidHash { .. }
+            | Self::InvalidProxy { .. }
+            | Self::InvalidLimits { .. } => ErrorCategory::InvalidInput,
             Self::Network { .. } => ErrorCategory::Network,
             Self::Timeout { .. } => ErrorCategory::Timeout,
             Self::Unauthorized { .. } | Self::Forbidden { .. } => ErrorCategory::Authorization,
@@ -661,6 +684,7 @@ impl DownloadError {
             Self::RedirectLimit { .. } => ErrorCategory::Redirect,
             Self::DiskFull { .. } => ErrorCategory::Disk,
             Self::HashMismatch { .. } | Self::SizeMismatch { .. } => ErrorCategory::Integrity,
+            Self::BodyTooLarge { .. } => ErrorCategory::Integrity,
             Self::Cancelled => ErrorCategory::Cancelled,
             Self::Io { .. }
             | Self::Utils(_)

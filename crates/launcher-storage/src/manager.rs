@@ -361,7 +361,7 @@ mod tests {
         .expect("hash");
         let asset = storage.asset_path(&hash).await.expect("asset");
         assert!(asset.ends_with(
-            "objects/ba/7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+            "objects/ba/ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         ));
 
         let runtime = storage

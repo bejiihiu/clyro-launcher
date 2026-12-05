@@ -1,0 +1,13 @@
+{
+  "objects": {
+    "sound/step/grass1.ogg": {
+      "hash": "456789abcdef0123456789abcdef0123456789ab",
+      "size": 98765
+    },
+    "title/background.png": {
+      "hash": "56789abcdef0123456789abcdef0123456789abc",
+      "size": 23456
+    }
+  },
+  "map_to_resources": true
+}

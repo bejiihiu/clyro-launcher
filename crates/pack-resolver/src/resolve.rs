@@ -58,8 +58,8 @@ use crate::graph::{
 use crate::output::{Provenance, ResolutionWarning, ResolvedArtifact, ResolvedPack};
 use crate::provider::{
     ContentProvider, PROVIDER_ARTIFACT_STORE, PROVIDER_CURSEFORGE, PROVIDER_DIRECT_HTTP,
-    PROVIDER_EMBEDDED, PROVIDER_GIT, PROVIDER_MODRINTH, ProviderFile, ProviderFileRef, ProviderId,
-    VersionQuery, VersionSummary,
+    PROVIDER_EMBEDDED, PROVIDER_GIT, PROVIDER_MODRINTH, ProvidedArtifact, ProviderFile,
+    ProviderFileRef, ProviderId, VersionQuery, VersionSummary,
 };
 use crate::request::{OptionalPolicy, ResolveRequest, inherited_side};
 
@@ -159,6 +159,7 @@ impl<'a> Resolver<'a> {
                 side: dependency.side,
                 required: dependency.is_required(),
                 origin,
+                provided: ProvidedArtifact::from_parts(dependency.size, dependency.hashes.clone()),
             };
             let record = ConstraintRecord {
                 requester: format!("root:{}", dependency.id),
@@ -315,7 +316,9 @@ impl<'a> Resolver<'a> {
                     .collect()
             }
             NodeOrigin::Source(source) => {
-                let file = provider.resolve_file(source).await?;
+                let file = provider
+                    .resolve_file_with(source, node.meta.provided.as_ref())
+                    .await?;
                 let summary = VersionSummary {
                     provider: node.key.provider.clone(),
                     project_id: node.key.project.clone(),
@@ -369,7 +372,11 @@ impl<'a> Resolver<'a> {
 
         let provider_file = match &chosen.direct {
             Some(file) => file.clone(),
-            None => provider.resolve_file(&source).await?,
+            None => {
+                provider
+                    .resolve_file_with(&source, node.meta.provided.as_ref())
+                    .await?
+            }
         };
 
         if !self.accept_provider_file(node, target, &file_ref, pin, &provider_file, &mut outcome) {
@@ -444,6 +451,7 @@ impl<'a> Resolver<'a> {
                             side: inherited_side(node.meta.side),
                             required: relation == DependencyRelation::Required,
                             origin: NodeOrigin::Project,
+                            provided: None,
                         },
                         record: ConstraintRecord {
                             requester: requester.clone(),
@@ -898,13 +906,16 @@ impl<'a> Resolver<'a> {
                     node: node.key.label(),
                 });
         }
-        if node.meta.origin.is_source_network() && file.url.as_deref().is_none_or(str::is_empty) {
+        if node.meta.origin.is_source_network()
+            && file.url.as_deref().is_none_or(str::is_empty)
+            && file.local_path.is_none()
+        {
             outcome.conflicts.push(Conflict::new(
                 Some(node.key.label()),
                 ConflictKind::MissingDownloadUrl {
                     id: node.key.label(),
                 },
-                "the provider returned no download URL".to_owned(),
+                "the provider returned neither a download URL nor a local file".to_owned(),
             ));
             return false;
         }
@@ -1630,6 +1641,110 @@ mod tests {
         assert_eq!(pack.artifacts[0].id.as_str(), "alpha");
         assert_eq!(pack.artifacts[0].target, "mods/alpha.jar");
         assert_eq!(pack.artifacts[0].provenance.version_id, "alpha-v1");
+    }
+
+    #[tokio::test]
+    async fn a_local_git_blob_resolves_without_a_download_url() {
+        // a Git blob lives in the provider cache, so it has a local_path and no url
+        let commit = "a".repeat(40);
+        let mut provider = MemoryProvider::new("git");
+        let mut blob = file(
+            "git",
+            "repo",
+            &commit,
+            "1.0.0",
+            &format!("{commit}:mods/blob.jar"),
+            "blob.jar",
+            64,
+            &sha(7),
+            true,
+        );
+        blob.url = None;
+        blob.local_path = Some(std::path::PathBuf::from("cache/blob.jar"));
+        provider.add_file(&commit, blob);
+
+        let mut manifest = manifest("1.21.1", Some(LoaderType::Fabric), Some(21), Vec::new());
+        manifest.dependencies = vec![pack_core::Dependency {
+            id: pack_core::DependencyId::new("blob").expect("id"),
+            kind: DependencyKind::Mod,
+            origin: DependencyOrigin::Git {
+                repository: "https://example.org/repo.git".into(),
+                commit: Some(commit.clone()),
+                path: "mods/blob.jar".into(),
+            },
+            version: None,
+            target: "mods/blob.jar".into(),
+            side: Side::Both,
+            relation: DependencyRelation::Required,
+            size: None,
+            hashes: pack_core::ArtifactHashes::default(),
+        }];
+
+        let pack = ResolveRequest::new(manifest)
+            .resolve_with(&registry(provider))
+            .await
+            .expect("a local blob needs no url");
+        assert_eq!(pack.artifacts.len(), 1);
+        assert_eq!(
+            pack.artifacts[0].provider_file.local_path.as_deref(),
+            Some(std::path::Path::new("cache/blob.jar"))
+        );
+    }
+
+    fn artifact_store_manifest(size: u64, sha256: &str) -> pack_core::PackManifest {
+        let mut manifest = manifest("1.21.1", Some(LoaderType::Fabric), Some(21), Vec::new());
+        manifest.dependencies = vec![pack_core::Dependency {
+            id: pack_core::DependencyId::new("remote").expect("id"),
+            kind: DependencyKind::Mod,
+            origin: DependencyOrigin::ArtifactStore {
+                store: "cdn".into(),
+                object: "mods/remote.jar".into(),
+            },
+            version: None,
+            target: "mods/remote.jar".into(),
+            side: Side::Both,
+            relation: DependencyRelation::Required,
+            size: Some(size),
+            hashes: pack_core::ArtifactHashes::from_sha256(sha256),
+        }];
+        manifest
+    }
+
+    fn artifact_store_provider() -> MemoryProvider {
+        let mut provider = MemoryProvider::new("artifact-store");
+        let mut remote = file(
+            "artifact-store",
+            "cdn",
+            "store",
+            "1.0.0",
+            "mods/remote.jar",
+            "remote.jar",
+            64,
+            &sha(3),
+            true,
+        );
+        remote.url = Some("https://cdn.example.org/mods/remote.jar".into());
+        provider.add_file("store", remote);
+        provider
+    }
+
+    #[tokio::test]
+    async fn declared_size_and_hash_reach_a_fixed_source() {
+        let pack = ResolveRequest::new(artifact_store_manifest(64, &sha(3)))
+            .resolve_with(&registry(artifact_store_provider()))
+            .await
+            .expect("the declared metadata matches the provider file");
+        assert_eq!(pack.artifacts.len(), 1);
+        assert_eq!(pack.artifacts[0].size, 64);
+    }
+
+    #[tokio::test]
+    async fn a_declared_hash_that_disagrees_is_a_conflict() {
+        let error = ResolveRequest::new(artifact_store_manifest(64, &sha(4)))
+            .resolve_with(&registry(artifact_store_provider()))
+            .await
+            .expect_err("the provider must reject a mismatching declared hash");
+        assert!(matches!(error, ResolutionError::Provider(_)));
     }
 
     #[tokio::test]

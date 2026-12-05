@@ -127,7 +127,7 @@ pub enum PackError {
 
     /// A draft entry has no hash that could verify its eventual download.
     #[error(
-        "{item} has no verifiable hash in a draft lock; it needs sha256 or at least one of sha1/sha512"
+        "{item} has no verifiable hash in a draft lock; it needs sha256 or at least one of sha1/sha512, unless a provider resolves the file"
     )]
     UnverifiableDraftHash {
         /// Artifact or override entry.

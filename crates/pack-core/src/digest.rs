@@ -14,6 +14,11 @@
 //! Reformatting a lock, adding an indentation level or reordering the artifacts by
 //! hand therefore does not change the digest. Changing a hash, size, path, side or
 //! source does.
+//!
+//! Key order is sorted here instead of being inherited from `serde_json::Value`:
+//! the map type changes when some other crate in the dependency graph turns on
+//! serde_json's `preserve_order` feature, and a digest that depends on unrelated
+//! build flags would not be a digest.
 
 use std::fmt;
 use std::str::FromStr;
@@ -137,7 +142,31 @@ fn canonical_value(lock: &PackLock) -> Result<serde_json::Value, PackError> {
             server: sorted_entries(&lock.overrides.server),
         },
     };
-    Ok(serde_json::to_value(&payload)?)
+    Ok(sort_keys(serde_json::to_value(&payload)?))
+}
+
+/// Recursively orders object keys by name.
+///
+/// `serde_json::Value` is a `BTreeMap` only while the `preserve_order` feature is
+/// off. Any dependency can turn that feature on for the whole graph, and then the
+/// same document would digest differently. Sorting explicitly keeps the canonical
+/// form stable across builds.
+fn sort_keys(value: serde_json::Value) -> serde_json::Value {
+    match value {
+        serde_json::Value::Object(map) => {
+            let mut entries: Vec<_> = map.into_iter().collect();
+            entries.sort_by(|(left, _), (right, _)| left.cmp(right));
+            let mut sorted = serde_json::Map::new();
+            for (key, value) in entries {
+                sorted.insert(key, sort_keys(value));
+            }
+            serde_json::Value::Object(sorted)
+        }
+        serde_json::Value::Array(items) => {
+            serde_json::Value::Array(items.into_iter().map(sort_keys).collect())
+        }
+        other => other,
+    }
 }
 
 /// Compact canonical JSON of the lock content, without the release block.
@@ -300,6 +329,23 @@ mod tests {
         with_release.artifacts[0].size += 1;
         let error = verify(&with_release).expect_err("mismatch");
         assert_eq!(error.code(), "digest_mismatch");
+    }
+
+    #[test]
+    fn canonical_json_sorts_object_keys() {
+        // explicit sorting must not depend on serde_json's map implementation: a
+        // dependency enabling `preserve_order` flips it to insertion order
+        let text = canonical_json(&lock()).expect("json");
+        let schema = text.find("\"schemaVersion\"").expect("schemaVersion");
+        let artifacts = text.find("\"artifacts\"").expect("artifacts");
+        let pack = text.find("\"pack\"").expect("pack");
+        assert!(artifacts < pack && pack < schema, "{text}");
+        // and nested objects are sorted too: the tagged source would put `type`
+        // first if the ordering came from the serializer
+        let source = text.find("\"source\"").expect("source");
+        let path = text[source..].find("\"path\"").expect("path");
+        let kind = text[source..].find("\"type\"").expect("type");
+        assert!(path < kind, "{text}");
     }
 
     #[test]

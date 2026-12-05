@@ -15,8 +15,8 @@ use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 
 use launcher_utils::{
-    TEMP_PREFIX, atomic_replace, atomic_write, case_fold_key, safe_join, unique_temp_name,
-    validate_relative_path,
+    TEMP_PREFIX, atomic_replace, atomic_write, canonicalize_within, case_fold_key, safe_join,
+    unique_temp_name, validate_relative_path,
 };
 use pack_core::{
     Artifact, ArtifactSource, Environment, EnvironmentSupport, PackManifest, validation,
@@ -88,10 +88,11 @@ pub(crate) fn export_blocking(
     pack: &ResolvedPack,
     options: ExportOptions,
 ) -> Result<ExportArtifact, FormatError> {
+    // specific credential error before the generic schema/URL one
+    ensure_no_credentials(pack)?;
     validation::validate_manifest(&pack.manifest)?;
     validation::validate_lock(&pack.lock)?;
     validation::validate_pair(&pack.manifest, &pack.lock)?;
-    ensure_no_credentials(pack)?;
 
     if !pack.lock.stage.is_final() {
         return Err(FormatError::Unsupported {
@@ -593,8 +594,11 @@ fn write_directory(
             }
         })?;
         if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent).map_err(|source| FormatError::Io {
-                path: parent.to_path_buf(),
+            // resolve the whole parent chain first: a symlinked subdir planted in
+            // an allowed existing destination must not redirect the write outside
+            let contained = canonicalize_within(directory, parent)?;
+            fs::create_dir_all(&contained).map_err(|source| FormatError::Io {
+                path: contained.clone(),
                 source,
             })?;
         }
@@ -752,5 +756,45 @@ mod tests {
             EnvironmentSupport::Required,
         ));
         assert_eq!(override_layer(optional_both), (COMMON_OVERRIDES_DIR, false));
+    }
+
+    #[test]
+    fn write_directory_rejects_a_symlinked_parent() {
+        let dir = tempfile::tempdir().expect("temp");
+        let root = dir.path().join("out");
+        let outside = dir.path().join("outside");
+        std::fs::create_dir_all(&root).expect("root");
+        std::fs::create_dir_all(&outside).expect("outside");
+        if create_dir_symlink(&outside, &root.join("mods")).is_err() {
+            // windows without developer mode cannot create symlinks; skip
+            return;
+        }
+        let entries = vec![OutputEntry {
+            path: "mods/a.jar".to_owned(),
+            payload: Payload::Bytes(b"payload".to_vec()),
+        }];
+        write_directory(&root, &entries, true).expect_err("symlinked parent escapes");
+        assert!(
+            !outside.join("a.jar").exists(),
+            "the write followed the planted symlink"
+        );
+    }
+
+    #[cfg(unix)]
+    fn create_dir_symlink(target: &Path, link: &Path) -> std::io::Result<()> {
+        std::os::unix::fs::symlink(target, link)
+    }
+
+    #[cfg(windows)]
+    fn create_dir_symlink(target: &Path, link: &Path) -> std::io::Result<()> {
+        std::os::windows::fs::symlink_dir(target, link)
+    }
+
+    #[cfg(not(any(unix, windows)))]
+    fn create_dir_symlink(_target: &Path, _link: &Path) -> std::io::Result<()> {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "directory symlinks are not supported on this platform",
+        ))
     }
 }

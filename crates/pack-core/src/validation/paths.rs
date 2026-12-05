@@ -82,7 +82,37 @@ pub fn validate_relative_path(path: &str) -> Result<(), PackError> {
 }
 
 /// Validates an `http`/`https` URL.
+///
+/// Embedded credentials are refused: a pack document is published with its lock,
+/// so a URL must never carry a user name or password.
 pub fn validate_url(field: &'static str, value: &str) -> Result<(), PackError> {
+    parse_http_url(field, value).map(|_| ())
+}
+
+/// Validates a URL that will be fetched as artifact bytes.
+///
+/// A lock is published with the pack, so a query string or fragment is refused
+/// even though it parses: that is where signed, expiring credentials live, and a
+/// published lock would both leak them and stop resolving after they expire.
+/// Project/links metadata keeps [`validate_url`] because those are not fetched.
+pub fn validate_direct_url(field: &'static str, value: &str) -> Result<(), PackError> {
+    let parsed = parse_http_url(field, value)?;
+    let invalid = |detail: &str| PackError::InvalidUrl {
+        field,
+        detail: detail.to_owned(),
+    };
+    if parsed.query().is_some() {
+        return Err(invalid(
+            "artifact URLs must not carry a query string (signed URLs do not belong in a lock)",
+        ));
+    }
+    if parsed.fragment().is_some() {
+        return Err(invalid("artifact URLs must not carry a fragment"));
+    }
+    Ok(())
+}
+
+fn parse_http_url(field: &'static str, value: &str) -> Result<url::Url, PackError> {
     let invalid = |detail: &str| PackError::InvalidUrl {
         field,
         detail: detail.to_owned(),
@@ -94,7 +124,11 @@ pub fn validate_url(field: &'static str, value: &str) -> Result<(), PackError> {
     if parsed.host_str().is_none_or(str::is_empty) {
         return Err(invalid("URL has no host"));
     }
-    Ok(())
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        // credentials in a pack document would be published with the lock
+        return Err(invalid("URL must not embed credentials"));
+    }
+    Ok(parsed)
 }
 
 /// Validates a git repository reference: an http(s)/ssh/git URL, an scp-like
@@ -121,13 +155,25 @@ pub fn validate_git_repository(value: &str) -> Result<(), PackError> {
         return Ok(());
     }
     if let Ok(parsed) = url::Url::parse(value) {
-        return match parsed.scheme() {
-            "http" | "https" | "ssh" | "git" | "file" => Ok(()),
-            other => Err(PackError::InvalidUrl {
+        let scheme = parsed.scheme();
+        if !matches!(scheme, "http" | "https" | "ssh" | "git" | "file") {
+            return Err(PackError::InvalidUrl {
                 field: "dependency.repository",
-                detail: format!("unsupported scheme `{other}`"),
-            }),
-        };
+                detail: format!("unsupported scheme `{scheme}`"),
+            });
+        }
+        // a password in a published lock is a secret; a bare user name is only a
+        // credential for http(s), where providers accept a token in the user slot
+        // (ssh URLs conventionally carry `git@` and must stay valid)
+        if parsed.password().is_some()
+            || (matches!(scheme, "http" | "https") && !parsed.username().is_empty())
+        {
+            return Err(PackError::InvalidUrl {
+                field: "dependency.repository",
+                detail: "URL must not embed credentials".to_owned(),
+            });
+        }
+        return Ok(());
     }
     // scp-like syntax or a local path; both are plain non-empty text
     Ok(())
@@ -225,6 +271,38 @@ mod tests {
     }
 
     #[test]
+    fn urls_must_not_embed_credentials() {
+        for value in [
+            "https://user:pass@example.org/a.jar",
+            "https://token@example.org/a.jar",
+        ] {
+            assert!(
+                validate_url("artifact.source.url", value).is_err(),
+                "{value}"
+            );
+        }
+        // a query is legitimate for a normal link; only credentials are refused
+        assert!(validate_url("links.homepage", "https://example.org/?tab=readme").is_ok());
+    }
+
+    #[test]
+    fn direct_artifact_urls_must_be_clean() {
+        assert!(validate_direct_url("artifact.source.url", "https://example.org/a.jar").is_ok());
+        for value in [
+            "https://example.org/a.jar?token=secret",
+            "https://example.org/a.jar?sig=a&expires=1",
+            "https://example.org/a.jar#fragment",
+        ] {
+            assert!(
+                validate_direct_url("artifact.source.url", value).is_err(),
+                "{value}"
+            );
+        }
+        // metadata links still keep their query string
+        assert!(validate_url("links.homepage", "https://example.org/?tab=readme").is_ok());
+    }
+
+    #[test]
     fn commits_must_be_full_hex() {
         assert!(validate_commit(&"a".repeat(40)).is_ok());
         assert!(validate_commit(&"a".repeat(64)).is_ok());
@@ -249,5 +327,19 @@ mod tests {
         assert!(validate_git_repository("").is_err());
         assert!(validate_git_repository("bad repo").is_err());
         assert!(validate_git_repository("smb://host/share").is_err());
+    }
+
+    #[test]
+    fn git_repositories_refuse_credentials_but_keep_the_ssh_user() {
+        for value in [
+            "https://user:pass@example.org/repo.git",
+            "https://token@example.org/repo.git",
+            "ssh://git:secret@example.org/repo.git",
+        ] {
+            assert!(validate_git_repository(value).is_err(), "{value}");
+        }
+        // `git@` is the conventional SSH account, not a secret
+        validate_git_repository("ssh://git@example.org/repo.git").expect("ssh user");
+        validate_git_repository("git@github.com:org/repo.git").expect("scp-like");
     }
 }

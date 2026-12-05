@@ -1,0 +1,66 @@
+{
+  "id": "1.6.4",
+  "type": "release",
+  "time": "2013-09-19T15:51:52+00:00",
+  "releaseTime": "2013-09-19T15:51:52+00:00",
+  "mainClass": "net.minecraft.client.main.Main",
+  "assets": "legacy",
+  "assetIndex": {
+    "id": "legacy",
+    "sha1": "d8e9f00112233445566778899aabbccddeeff001",
+    "size": 126008,
+    "totalSize": 111038968,
+    "url": "https://launchermeta.mojang.com/v1/packages/d8e9f00112233445566778899aabbccddeeff001/legacy.json"
+  },
+  "downloads": {
+    "client": {
+      "sha1": "e9f00112233445566778899aabbccddeeff00112",
+      "size": 5561003,
+      "url": "https://launcher.mojang.com/v1/objects/e9f00112233445566778899aabbccddeeff00112/client.jar"
+    },
+    "server": {
+      "sha1": "f00112233445566778899aabbccddeeff0011223",
+      "size": 5837420,
+      "url": "https://launcher.mojang.com/v1/objects/f00112233445566778899aabbccddeeff0011223/server.jar"
+    }
+  },
+  "minecraftArguments": "--username ${auth_player_name} --session ${auth_session} --version ${version_name} --gameDir ${game_directory} --assetsDir ${game_assets}",
+  "libraries": [
+    {
+      "name": "org.lwjgl.lwjgl:lwjgl:2.9.1",
+      "downloads": {
+        "artifact": {
+          "path": "org/lwjgl/lwjgl/lwjgl/2.9.1/lwjgl-2.9.1.jar",
+          "sha1": "00112233445566778899aabbccddeeff00112233",
+          "size": 1029056,
+          "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/lwjgl/2.9.1/lwjgl-2.9.1.jar"
+        },
+        "classifiers": {
+          "natives-windows": {
+            "path": "org/lwjgl/lwjgl/lwjgl/2.9.1/lwjgl-2.9.1-natives-windows.jar",
+            "sha1": "112233445566778899aabbccddeeff0011223344",
+            "size": 601234,
+            "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/lwjgl/2.9.1/lwjgl-2.9.1-natives-windows.jar"
+          },
+          "natives-linux": {
+            "path": "org/lwjgl/lwjgl/lwjgl/2.9.1/lwjgl-2.9.1-natives-linux.jar",
+            "sha1": "2233445566778899aabbccddeeff001122334455",
+            "size": 590123,
+            "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/lwjgl/2.9.1/lwjgl-2.9.1-natives-linux.jar"
+          },
+          "natives-osx": {
+            "path": "org/lwjgl/lwjgl/lwjgl/2.9.1/lwjgl-2.9.1-natives-osx.jar",
+            "sha1": "33445566778899aabbccddeeff00112233445566",
+            "size": 420111,
+            "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/lwjgl/2.9.1/lwjgl-2.9.1-natives-osx.jar"
+          }
+        }
+      },
+      "natives": {
+        "linux": "natives-linux",
+        "windows": "natives-windows",
+        "osx": "natives-osx"
+      }
+    }
+  ]
+}

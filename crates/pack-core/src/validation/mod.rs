@@ -13,7 +13,9 @@ use crate::digest;
 use crate::error::{FormatKind, PackError};
 use crate::model::artifact::Artifact;
 use crate::model::dependency::{Dependency, DependencyOrigin};
-use crate::model::hashes::{MAX_ARTIFACT_SIZE, validate_hashes, validate_hashes_for_stage};
+use crate::model::hashes::{
+    MAX_ARTIFACT_SIZE, validate_hashes, validate_hashes_for_source, validate_optional_hashes,
+};
 use crate::model::ids::validate_channel_name;
 use crate::model::lock::{OverrideEntry, PackLock};
 use crate::model::manifest::PackManifest;
@@ -26,7 +28,10 @@ use crate::schema::{
     SUPPORTED_MANIFEST_VERSIONS,
 };
 
-use paths::{validate_commit, validate_git_repository, validate_relative_path, validate_url};
+use paths::{
+    validate_commit, validate_direct_url, validate_git_repository, validate_relative_path,
+    validate_url,
+};
 
 /// Tokens that mean "whatever is current" and therefore must never appear in a
 /// lock.
@@ -156,8 +161,12 @@ pub fn validate_artifact(artifact: &Artifact) -> Result<(), PackError> {
 
 /// Validates one artifact, applying the hash rule of `stage`.
 ///
-/// A draft artifact may omit SHA-256 but must still carry an external hash, so the
-/// download can be verified before the final digest exists.
+/// A draft artifact may omit SHA-256 but must still carry a hash that can verify
+/// the bytes (a present SHA-256 counts, and a mixed draft can already have identity
+/// digests on some entries). The one exception is a provider-resolvable source
+/// (Modrinth, CurseForge, Git, ArtifactStore): such an artifact may have no hash
+/// and a zero size, because the provider resolves the file name, size and digests
+/// later. A final lock still always requires SHA-256 and a real size.
 pub fn validate_artifact_with_stage(
     artifact: &Artifact,
     stage: LockStage,
@@ -165,8 +174,16 @@ pub fn validate_artifact_with_stage(
     let label = artifact.label();
     validate_relative_path(&artifact.target)?;
     validate_side(artifact.side, &label)?;
-    validate_size(&label, artifact.size, false)?;
-    validate_hashes_for_stage(&label, &artifact.hashes, stage)?;
+    let unresolved = stage.is_draft() && artifact.source.is_provider_resolvable();
+    if !(unresolved && artifact.size == 0) {
+        validate_size(&label, artifact.size, false)?;
+    }
+    validate_hashes_for_source(
+        &label,
+        &artifact.hashes,
+        stage,
+        artifact.source.is_provider_resolvable(),
+    )?;
 
     match &artifact.source {
         ArtifactSource::Modrinth {
@@ -189,7 +206,7 @@ pub fn validate_artifact_with_stage(
                 });
             }
         }
-        ArtifactSource::Direct { url } => validate_url("artifact.source.url", url)?,
+        ArtifactSource::Direct { url } => validate_direct_url("artifact.source.url", url)?,
         ArtifactSource::Git {
             repository,
             commit,
@@ -262,6 +279,13 @@ pub fn validate_dependency(dependency: &Dependency) -> Result<(), PackError> {
         }
         DependencyOrigin::Embedded { path } => validate_relative_path(path)?,
     }
+
+    // an author-supplied size/hash pair is a promise about the eventual file; a
+    // zero size is the "unknown" sentinel and is not a usable promise
+    if let Some(size) = dependency.size {
+        validate_size(&label, size, false)?;
+    }
+    validate_optional_hashes(&label, &dependency.hashes)?;
     Ok(())
 }
 
@@ -723,6 +747,44 @@ mod tests {
     }
 
     #[test]
+    fn dependency_size_and_hashes_are_validated() {
+        let mut manifest = manifest();
+        manifest.dependencies.push(Dependency {
+            id: "remote".parse().expect("id"),
+            kind: crate::model::dependency::DependencyKind::Mod,
+            origin: crate::model::dependency::DependencyOrigin::ArtifactStore {
+                store: "cdn".to_owned(),
+                object: "mods/remote.jar".to_owned(),
+            },
+            version: None,
+            target: "mods/remote.jar".to_owned(),
+            side: Side::Client,
+            relation: crate::model::dependency::DependencyRelation::Required,
+            size: Some(1024),
+            hashes: ArtifactHashes {
+                sha1: Some("a".repeat(40)),
+                ..ArtifactHashes::default()
+            },
+        });
+        validate_manifest(&manifest).expect("partial hashes are allowed on a dependency");
+
+        manifest.dependencies[0].size = Some(0);
+        assert_eq!(
+            validate_manifest(&manifest)
+                .expect_err("zero size is not a promise")
+                .code(),
+            "size_out_of_range"
+        );
+
+        manifest.dependencies[0].size = Some(1024);
+        manifest.dependencies[0].hashes.sha1 = Some("not-hex".to_owned());
+        assert_eq!(
+            validate_manifest(&manifest).expect_err("bad sha1").code(),
+            "invalid_hash"
+        );
+    }
+
+    #[test]
     fn draft_lock_may_omit_sha256_but_final_may_not() {
         let mut draft = lock(vec![artifact("alpha", "mods/alpha.jar")]);
         draft.stage = LockStage::Draft;
@@ -752,6 +814,88 @@ mod tests {
             validate_lock(&draft).expect_err("unverifiable").code(),
             "unverifiable_draft_hash"
         );
+    }
+
+    #[test]
+    fn provider_resolvable_draft_may_be_completely_unresolved() {
+        let mut draft = lock(vec![artifact("alpha", "mods/alpha.jar")]);
+        draft.stage = LockStage::Draft;
+        draft.artifacts[0].source = ArtifactSource::CurseForge {
+            project_id: 123,
+            file_id: 456,
+        };
+        draft.artifacts[0].size = 0;
+        draft.artifacts[0].hashes = ArtifactHashes::default();
+        validate_lock(&draft).expect("the provider resolves name, size and bytes later");
+
+        let mut final_lock = draft.clone();
+        final_lock.stage = LockStage::Final;
+        final_lock.artifacts[0].size = 10;
+        assert_eq!(
+            validate_lock(&final_lock)
+                .expect_err("final still needs sha256")
+                .code(),
+            "missing_hash"
+        );
+
+        let mut zero_size_final = draft;
+        zero_size_final.stage = LockStage::Final;
+        assert_eq!(
+            validate_lock(&zero_size_final)
+                .expect_err("final needs a real size")
+                .code(),
+            "size_out_of_range"
+        );
+    }
+
+    #[test]
+    fn direct_artifact_url_with_a_signed_query_is_rejected() {
+        let mut artifact = artifact("alpha", "mods/alpha.jar");
+        artifact.source = ArtifactSource::Direct {
+            url: "https://example.org/a.jar?token=secret".to_owned(),
+        };
+        let error = validate_artifact(&artifact).expect_err("signed query");
+        assert_eq!(error.code(), "invalid_url");
+    }
+
+    #[test]
+    fn direct_and_embedded_drafts_still_need_a_hash() {
+        for source in [
+            ArtifactSource::Direct {
+                url: "https://example.org/a.jar".to_owned(),
+            },
+            ArtifactSource::Embedded {
+                path: "objects/a.jar".to_owned(),
+            },
+        ] {
+            let mut draft = lock(vec![artifact("alpha", "mods/alpha.jar")]);
+            draft.stage = LockStage::Draft;
+            draft.artifacts[0].source = source;
+            draft.artifacts[0].hashes = ArtifactHashes::default();
+            assert_eq!(
+                validate_lock(&draft).expect_err("needs a hash").code(),
+                "unverifiable_draft_hash"
+            );
+        }
+    }
+
+    #[test]
+    fn a_mixed_draft_accepts_an_embedded_entry_with_sha256_only() {
+        let mut draft = lock(vec![
+            artifact("alpha", "mods/alpha.jar"),
+            artifact("beta", "mods/beta.jar"),
+        ]);
+        draft.stage = LockStage::Draft;
+        // beta is already final, alpha still waits for its provider
+        draft.artifacts[0].hashes = ArtifactHashes {
+            sha1: Some("a".repeat(40)),
+            ..ArtifactHashes::default()
+        };
+        draft.artifacts[1].source = ArtifactSource::Embedded {
+            path: "objects/beta.jar".into(),
+        };
+        draft.artifacts[1].hashes = ArtifactHashes::from_sha256("c".repeat(64));
+        validate_lock(&draft).expect("sha256 verifies the embedded entry on its own");
     }
 
     #[test]
@@ -797,6 +941,8 @@ mod tests {
             target: "mods/missing.jar".to_owned(),
             side: Side::Client,
             relation: crate::model::dependency::DependencyRelation::Required,
+            size: None,
+            hashes: ArtifactHashes::default(),
         });
         assert_eq!(
             validate_pair(&with_dependency, &locked)

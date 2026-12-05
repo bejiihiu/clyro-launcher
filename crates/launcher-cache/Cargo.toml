@@ -1,0 +1,18 @@
+[package]
+name = "launcher-cache"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Single registry for temporary files, scratch directories and bounded in-memory caches"
+publish = false
+
+[dependencies]
+launcher-utils = { path = "../launcher-utils" }
+cachegirl.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

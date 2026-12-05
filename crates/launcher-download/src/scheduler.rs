@@ -118,7 +118,7 @@ type Job = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = ()> + Send>> + Send
 pub(crate) struct Scheduler {
     dispatch: Arc<Mutex<Dispatch>>,
     notify: Arc<Notify>,
-    config: SchedulerConfig,
+    config: Arc<Mutex<SchedulerConfig>>,
     handle: Mutex<Option<JoinHandle<()>>>,
 }
 
@@ -127,13 +127,30 @@ impl Scheduler {
         Self {
             dispatch: Arc::new(Mutex::new(Dispatch::default())),
             notify: Arc::new(Notify::new()),
-            config,
+            config: Arc::new(Mutex::new(config)),
             handle: Mutex::new(None),
         }
     }
 
     fn lock(&self) -> MutexGuard<'_, Dispatch> {
         self.dispatch.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn config(&self) -> SchedulerConfig {
+        *self.config.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Replace the limits. Running transfers keep their slot; the dispatcher
+    /// simply sees the new cap on its next pass.
+    pub(crate) fn update_config(&self, config: SchedulerConfig) {
+        *self.config.lock().unwrap_or_else(PoisonError::into_inner) = config;
+    }
+
+    /// Wake the dispatcher after a config change so a raised limit starts work
+    /// immediately instead of on the next 200 ms safety tick.
+    pub(crate) fn wake(&self) {
+        self.notify.notify_waiters();
+        self.notify.notify_one();
     }
 
     pub(crate) fn enqueue(
@@ -173,19 +190,20 @@ impl Scheduler {
         let job: Job = Arc::new(move |id| Box::pin(run(id)));
         let dispatch = Arc::clone(&self.dispatch);
         let notify = Arc::clone(&self.notify);
-        let config = self.config;
+        let config = Arc::clone(&self.config);
 
         *handle = Some(tokio::spawn(async move {
             loop {
+                let limits = *config.lock().unwrap_or_else(PoisonError::into_inner);
                 let next = {
                     let mut state = dispatch.lock().unwrap_or_else(PoisonError::into_inner);
                     if state.shutdown {
                         break;
                     }
-                    if state.active >= config.global() {
+                    if state.active >= limits.global() {
                         None
                     } else {
-                        state.take_eligible(config.per_host())
+                        state.take_eligible(limits.per_host())
                     }
                 };
 

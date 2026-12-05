@@ -1,0 +1,42 @@
+[package]
+name = "launcher-e2e"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "End-to-end scenarios over the real launcher, pack and storage crates"
+publish = false
+
+[dependencies]
+credential-store = { path = "../credential-store" }
+launcher-core = { path = "../launcher-core" }
+launcher-db = { path = "../launcher-db" }
+launcher-diagnostics = { path = "../launcher-diagnostics" }
+launcher-download = { path = "../launcher-download" }
+launcher-install = { path = "../launcher-install" }
+launcher-metadata = { path = "../launcher-metadata" }
+launcher-storage = { path = "../launcher-storage" }
+launcher-utils = { path = "../launcher-utils" }
+pack-core = { path = "../pack-core" }
+pack-install = { path = "../pack-install" }
+pack-resolver = { path = "../pack-resolver" }
+pack-security = { path = "../pack-security" }
+pack-workflow = { path = "../pack-workflow" }
+provider-direct-http = { path = "../provider-direct-http" }
+repository-git = { path = "../repository-git" }
+semver.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+launcher-api = { path = "../launcher-api" }
+launcher-launch = { path = "../launcher-launch" }
+launcher-resolver = { path = "../launcher-resolver" }
+launcher-runtime = { path = "../launcher-runtime" }
+pack-format-api = { path = "../pack-format-api" }
+pack-lock = { path = "../pack-lock" }
+pack-sync = { path = "../pack-sync" }
+tempfile.workspace = true
+uuid.workspace = true
+zip.workspace = true

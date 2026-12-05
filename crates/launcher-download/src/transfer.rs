@@ -91,6 +91,8 @@ pub(crate) struct TransferRequest<'a> {
     pub(crate) transport: &'a dyn Transport,
     pub(crate) rate: &'a RateGate,
     pub(crate) retry: RetryPolicy,
+    /// Absolute response-body ceiling, also applied when the size is unknown.
+    pub(crate) max_body_bytes: u64,
     pub(crate) control: &'a TransferControl,
     pub(crate) progress: &'a ProgressFn,
 }
@@ -249,6 +251,9 @@ async fn try_once(request: &TransferRequest<'_>, part: &Path) -> AttemptAction {
                         host: task.host.clone(),
                     })
                 }
+                TransportError::BodyTooLarge { limit } => {
+                    AttemptAction::Fail(DownloadError::BodyTooLarge { limit })
+                }
                 TransportError::InvalidRequest { reason } => {
                     AttemptAction::Fail(DownloadError::Network {
                         host: task.host.clone(),
@@ -257,6 +262,9 @@ async fn try_once(request: &TransferRequest<'_>, part: &Path) -> AttemptAction {
                 }
                 TransportError::Client { message } => {
                     AttemptAction::Fail(DownloadError::Client(message))
+                }
+                TransportError::InvalidProxy { reason } => {
+                    AttemptAction::Fail(DownloadError::InvalidProxy { reason })
                 }
             };
         }
@@ -352,6 +360,19 @@ async fn try_once(request: &TransferRequest<'_>, part: &Path) -> AttemptAction {
         }
     }
 
+    let declared_total = match response.status {
+        206 => response.content_range.and_then(|range| range.total),
+        _ => response
+            .content_length
+            .map(|length| offset.saturating_add(length)),
+    };
+    if declared_total.is_some_and(|total| total > request.max_body_bytes) {
+        cleanup_part(part).await;
+        return AttemptAction::Fail(DownloadError::BodyTooLarge {
+            limit: request.max_body_bytes,
+        });
+    }
+
     let mut hashers = Hashers::new(task);
     if offset > 0 {
         hashers = match hashers.with_prefix(part, offset).await {
@@ -366,12 +387,6 @@ async fn try_once(request: &TransferRequest<'_>, part: &Path) -> AttemptAction {
     };
 
     let mut downloaded = offset;
-    let declared_total = match response.status {
-        206 => response.content_range.and_then(|range| range.total),
-        _ => response
-            .content_length
-            .map(|length| offset.saturating_add(length)),
-    };
     let mut stream = response.body;
     while let Some(chunk) = stream.next().await {
         if request.control.state() != ControlState::Run {
@@ -394,6 +409,9 @@ async fn try_once(request: &TransferRequest<'_>, part: &Path) -> AttemptAction {
                             host: task.host.clone(),
                         })
                     }
+                    TransportError::BodyTooLarge { limit } => {
+                        AttemptAction::Fail(DownloadError::BodyTooLarge { limit })
+                    }
                     TransportError::InvalidRequest { reason } => {
                         AttemptAction::Fail(DownloadError::Network {
                             host: task.host.clone(),
@@ -402,6 +420,9 @@ async fn try_once(request: &TransferRequest<'_>, part: &Path) -> AttemptAction {
                     }
                     TransportError::Client { message } => {
                         AttemptAction::Fail(DownloadError::Client(message))
+                    }
+                    TransportError::InvalidProxy { reason } => {
+                        AttemptAction::Fail(DownloadError::InvalidProxy { reason })
                     }
                     TransportError::Network { message } => AttemptAction::Retry {
                         error: DownloadError::Network {
@@ -415,6 +436,13 @@ async fn try_once(request: &TransferRequest<'_>, part: &Path) -> AttemptAction {
         };
 
         downloaded = downloaded.saturating_add(bytes.len() as u64);
+        if downloaded > request.max_body_bytes {
+            let _ = file.flush().await;
+            cleanup_part(part).await;
+            return AttemptAction::Fail(DownloadError::BodyTooLarge {
+                limit: request.max_body_bytes,
+            });
+        }
         if let Some(expected) = expected_size(task)
             && downloaded > expected
         {

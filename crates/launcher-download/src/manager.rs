@@ -18,7 +18,7 @@ use launcher_utils::{RetryPolicy, SpeedEstimator, now_unix};
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
 
 use crate::events::{DownloadEvent, DownloadStats};
-use crate::http::{HttpConfig, HttpTransport, RateGate, Transport};
+use crate::http::{HttpConfig, HttpTransport, RateGate, Transport, TransportError};
 use crate::persist::{self, PersistState};
 use crate::scheduler::{Scheduler, SchedulerConfig};
 use crate::task::{
@@ -46,6 +46,10 @@ pub struct DownloadManagerConfig {
     pub progress_interval: Duration,
     /// How CAS objects are materialized into destinations.
     pub link_policy: LinkPolicy,
+    /// Hard ceiling on one response body, enforced in the transfer loop even when
+    /// the server does not declare a size. Keep in sync with the transport's
+    /// [`HttpConfig::max_body_bytes`] (the default does this for you).
+    pub max_body_bytes: u64,
     /// Broadcast channel capacity; slow subscribers drop the oldest events.
     pub event_buffer: usize,
 }
@@ -61,9 +65,88 @@ impl Default for DownloadManagerConfig {
             max_pending: 10_000,
             progress_interval: Duration::from_millis(250),
             link_policy: LinkPolicy::Auto,
+            max_body_bytes: crate::http::DEFAULT_MAX_BODY_BYTES,
             event_buffer: 1024,
         }
     }
+}
+
+/// Highest accepted global concurrency. A value above this is almost certainly
+/// a typo and would open a socket storm.
+pub const MAX_GLOBAL_CONCURRENCY: usize = 64;
+
+/// Highest accepted per-host request-start rate.
+pub const MAX_REQUESTS_PER_SECOND: u32 = 10_000;
+
+/// Live concurrency and rate limits.
+///
+/// The manager reads these on every dispatcher pass, so [`DownloadManager::set_limits`]
+/// can change them while work is queued. Transfers that already started keep their
+/// slot until they finish; nothing is cancelled and no task is leaked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DownloadLimits {
+    /// Transfers running at once across every host (`1..=64`).
+    pub global: usize,
+    /// Transfers running at once for one host (`1..=global`).
+    pub per_host: usize,
+    /// Optional per-host request-start rate. Zero is rejected.
+    pub requests_per_second: Option<u32>,
+}
+
+impl Default for DownloadLimits {
+    fn default() -> Self {
+        Self {
+            global: 4,
+            per_host: 2,
+            requests_per_second: None,
+        }
+    }
+}
+
+impl DownloadLimits {
+    /// Reject zero, inverted and oversized limits before they reach the scheduler.
+    pub fn validate(self) -> Result<(), DownloadError> {
+        if self.global == 0 || self.global > MAX_GLOBAL_CONCURRENCY {
+            return Err(DownloadError::InvalidLimits {
+                reason: format!(
+                    "global concurrency must be between 1 and {MAX_GLOBAL_CONCURRENCY}"
+                ),
+            });
+        }
+        if self.per_host == 0 || self.per_host > self.global {
+            return Err(DownloadError::InvalidLimits {
+                reason: "per-host concurrency must be between 1 and the global limit".to_owned(),
+            });
+        }
+        if let Some(rate) = self.requests_per_second
+            && (rate == 0 || rate > MAX_REQUESTS_PER_SECOND)
+        {
+            return Err(DownloadError::InvalidLimits {
+                reason: format!(
+                    "requests per second must be between 1 and {MAX_REQUESTS_PER_SECOND}"
+                ),
+            });
+        }
+        Ok(())
+    }
+}
+
+/// Read-only network settings snapshot for the API layer.
+///
+/// `proxy` is the redacted endpoint (`scheme://host:port`); credentials never
+/// cross this boundary.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NetworkSettings {
+    /// Transfers running at once across every host.
+    pub global_concurrency: usize,
+    /// Transfers running at once for one host.
+    pub per_host_concurrency: usize,
+    /// Per-host request-start rate, when one is configured.
+    pub requests_per_second: Option<u32>,
+    /// Redacted proxy endpoint, when one is configured.
+    pub proxy: Option<String>,
+    /// Hard ceiling on one response body.
+    pub max_body_bytes: u64,
 }
 
 /// What recovery did with the rows it found.
@@ -192,8 +275,14 @@ impl DownloadManager {
         database: Database,
     ) -> Result<Self, DownloadError> {
         let transport = Arc::new(
-            HttpTransport::new(HttpConfig::default())
-                .map_err(|error| DownloadError::Client(error.to_string()))?,
+            HttpTransport::new(HttpConfig {
+                max_body_bytes: config.max_body_bytes,
+                ..HttpConfig::default()
+            })
+            .map_err(|error| match error {
+                TransportError::InvalidProxy { reason } => DownloadError::InvalidProxy { reason },
+                other => DownloadError::Client(other.to_string()),
+            })?,
         );
         Self::open_with(config, database, transport, None).await
     }
@@ -255,6 +344,66 @@ impl DownloadManager {
             })
         });
         Ok(())
+    }
+
+    /// Replace the live limits.
+    ///
+    /// The change is picked up by the dispatcher on its next pass and queued work
+    /// starts or waits accordingly. In-flight transfers are not cancelled and keep
+    /// their slot; a lowered global limit simply stops new starts until the active
+    /// count drops below it.
+    pub fn set_limits(&self, limits: DownloadLimits) -> Result<(), DownloadError> {
+        limits.validate()?;
+        self.inner.scheduler.update_config(SchedulerConfig {
+            global_limit: limits.global,
+            per_host_limit: limits.per_host,
+        });
+        self.inner
+            .rate
+            .set_rate(limits.requests_per_second.and_then(NonZeroU32::new));
+        self.inner.scheduler.wake();
+        tracing::info!(
+            global = limits.global,
+            per_host = limits.per_host,
+            requests_per_second = ?limits.requests_per_second,
+            "download limits updated"
+        );
+        Ok(())
+    }
+
+    /// Apply the live subset of a full manager config.
+    ///
+    /// Only `global_concurrency`, `per_host_concurrency` and `requests_per_second`
+    /// can change after `open`; transport, retry policy, CAS and event buffering are
+    /// fixed for the manager's lifetime.
+    pub fn update_config(&self, config: DownloadManagerConfig) -> Result<(), DownloadError> {
+        self.set_limits(DownloadLimits {
+            global: config.global_concurrency,
+            per_host: config.per_host_concurrency,
+            requests_per_second: config.requests_per_second.map(NonZeroU32::get),
+        })
+    }
+
+    /// Current live limits.
+    pub fn limits(&self) -> DownloadLimits {
+        let scheduler = self.inner.scheduler.config();
+        DownloadLimits {
+            global: scheduler.global_limit,
+            per_host: scheduler.per_host_limit,
+            requests_per_second: self.inner.rate.rate().map(NonZeroU32::get),
+        }
+    }
+
+    /// Network settings snapshot for the API/UI layer.
+    pub fn network_settings(&self) -> NetworkSettings {
+        let limits = self.limits();
+        NetworkSettings {
+            global_concurrency: limits.global,
+            per_host_concurrency: limits.per_host,
+            requests_per_second: limits.requests_per_second,
+            proxy: self.inner.transport.proxy_endpoint(),
+            max_body_bytes: self.inner.config.max_body_bytes,
+        }
     }
 
     /// Stop accepting work and abort the dispatcher. Running transfers are not killed.
@@ -656,6 +805,7 @@ impl ManagerInner {
                 transport: self.transport.as_ref(),
                 rate: &self.rate,
                 retry: self.config.retry,
+                max_body_bytes: self.config.max_body_bytes,
                 control: control.as_ref(),
                 progress: &progress,
             };

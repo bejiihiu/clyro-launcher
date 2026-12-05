@@ -1,0 +1,16 @@
+[package]
+name = "launcher-resolver"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Maven coordinates, rule evaluation, dependency graphs and conflict resolution"
+publish = false
+
+[dependencies]
+launcher-metadata = { path = "../launcher-metadata" }
+launcher-utils = { path = "../launcher-utils" }
+rv-maven-types.workspace = true
+thiserror.workspace = true
+url.workspace = true

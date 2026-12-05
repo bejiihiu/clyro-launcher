@@ -8,25 +8,23 @@ repository.workspace = true
 description = "Installation engine: install plans, transactional commits, loader adapters and the processor engine"
 publish = false
 
-[lints.cargo]
-unused_dependencies = "allow"
-
 [dependencies]
+async-trait.workspace = true
+futures.workspace = true
+launcher-cache = { path = "../launcher-cache" }
 launcher-core = { path = "../launcher-core" }
+launcher-db = { path = "../launcher-db" }
 launcher-download = { path = "../launcher-download" }
 launcher-metadata = { path = "../launcher-metadata" }
 launcher-resolver = { path = "../launcher-resolver" }
 launcher-storage = { path = "../launcher-storage" }
 launcher-utils = { path = "../launcher-utils" }
-rv-maven-types.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
-tempfile.workspace = true
 thiserror.workspace = true
-time.workspace = true
 tokio.workspace = true
 tracing.workspace = true
-uuid.workspace = true
-walkdir.workspace = true
 zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

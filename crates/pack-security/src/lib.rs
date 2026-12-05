@@ -11,8 +11,9 @@
 //!   to `launcher-utils`, which owns the lexical and canonicalization gates.
 //! - [`trust`] — decide whether a download URL is a source we trust. Hosts are
 //!   compared after WHATWG normalization (lowercase, IDN to punycode), userinfo
-//!   is rejected, plain HTTP only survives for loopback and every unknown host
-//!   or blocked source produces a typed outcome instead of a silent pass.
+//!   is rejected, plain HTTP survives only for loopback when the policy opts in
+//!   and every unknown host or blocked source produces a typed outcome instead of
+//!   a silent pass.
 //! - [`signature`] — Ed25519 release signatures over a canonical, domain
 //!   separated SHA-256 digest, with a key-id trust store that refuses unknown
 //!   keys and key substitution.

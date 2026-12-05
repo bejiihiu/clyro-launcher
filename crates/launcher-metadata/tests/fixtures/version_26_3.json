@@ -1,0 +1,185 @@
+{
+  "id": "26.3",
+  "type": "release",
+  "time": "2026-11-24T10:31:42+00:00",
+  "releaseTime": "2026-11-24T10:29:10+00:00",
+  "mainClass": "net.minecraft.client.main.Main",
+  "assets": "26",
+  "assetIndex": {
+    "id": "26",
+    "sha1": "9a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
+    "size": 452118,
+    "totalSize": 839201144,
+    "url": "https://piston-meta.mojang.com/v1/packages/9a1b2c3d4e5f60718293a4b5c6d7e8f901234567/26.json"
+  },
+  "downloads": {
+    "client": {
+      "sha1": "11223344556677889900aabbccddeeff00112233",
+      "size": 28910442,
+      "url": "https://piston-data.mojang.com/v1/objects/11223344556677889900aabbccddeeff00112233/client.jar"
+    },
+    "server": {
+      "sha1": "223344556677889900aabbccddeeff0011223344",
+      "size": 55120911,
+      "url": "https://piston-data.mojang.com/v1/objects/223344556677889900aabbccddeeff0011223344/server.jar"
+    },
+    "client_mappings": {
+      "sha1": "3344556677889900aabbccddeeff001122334455",
+      "size": 8812345,
+      "url": "https://piston-data.mojang.com/v1/objects/3344556677889900aabbccddeeff001122334455/client.txt"
+    }
+  },
+  "javaVersion": {
+    "component": "java-runtime-epsilon",
+    "majorVersion": 25
+  },
+  "complianceLevel": 1,
+  "arguments": {
+    "game": [
+      "--username",
+      "${auth_player_name}",
+      "--version",
+      "${version_name}",
+      "--gameDir",
+      "${game_directory}",
+      "--assetsDir",
+      "${assets_root}",
+      "--assetIndex",
+      "${assets_index_name}",
+      "--uuid",
+      "${auth_uuid}",
+      "--accessToken",
+      "${auth_access_token}",
+      "--clientId",
+      "${clientid}",
+      "--xuid",
+      "${auth_xuid}",
+      "--userType",
+      "${user_type}",
+      "--versionType",
+      "${version_type}",
+      {
+        "rules": [{ "action": "allow", "features": { "is_demo_user": true } }],
+        "value": "--demo"
+      },
+      {
+        "rules": [{ "action": "allow", "features": { "has_custom_resolution": true } }],
+        "value": ["--width", "${resolution_width}", "--height", "${resolution_height}"]
+      },
+      {
+        "rules": [{ "action": "allow", "features": { "is_quick_play_singleplayer": true } }],
+        "value": ["--quickPlaySingleplayer", "${quickPlaySingleplayer}"]
+      }
+    ],
+    "jvm": [
+      {
+        "rules": [{ "action": "allow", "os": { "name": "osx" } }],
+        "value": ["-XstartOnFirstThread"]
+      },
+      "-Djava.library.path=${natives_directory}",
+      "-Djna.tmpdir=${natives_directory}",
+      "-Dorg.lwjgl.system.SharedLibraryExtractPath=${natives_directory}",
+      "-Dio.netty.native.workdir=${natives_directory}",
+      "-Dminecraft.launcher.brand=${launcher_name}",
+      "-Dminecraft.launcher.version=${launcher_version}",
+      "-cp",
+      "${classpath}"
+    ],
+    "default-user-jvm": [
+      "-XX:+UseG1GC",
+      "-XX:MaxGCPauseMillis=50"
+    ]
+  },
+  "libraries": [
+    {
+      "name": "org.lwjgl:lwjgl:3.3.3",
+      "downloads": {
+        "artifact": {
+          "path": "org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar",
+          "sha1": "44556677889900aabbccddeeff00112233445566",
+          "size": 751234,
+          "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar"
+        },
+        "classifiers": {
+          "natives-windows": {
+            "path": "org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar",
+            "sha1": "556677889900aabbccddeeff0011223344556677",
+            "size": 201234,
+            "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar"
+          },
+          "natives-linux": {
+            "path": "org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar",
+            "sha1": "6677889900aabbccddeeff001122334455667788",
+            "size": 198765,
+            "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar"
+          },
+          "natives-macos": {
+            "path": "org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-macos.jar",
+            "sha1": "77889900aabbccddeeff00112233445566778899",
+            "size": 199001,
+            "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-macos.jar"
+          }
+        }
+      },
+      "natives": {
+        "windows": "natives-windows",
+        "linux": "natives-linux",
+        "osx": "natives-macos"
+      },
+      "extract": { "exclude": ["META-INF/"] }
+    },
+    {
+      "name": "org.lwjgl:lwjgl:3.3.3:natives-windows",
+      "rules": [{ "action": "allow", "os": { "name": "windows" } }],
+      "downloads": {
+        "artifact": {
+          "path": "org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar",
+          "sha1": "556677889900aabbccddeeff0011223344556677",
+          "size": 201234,
+          "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar"
+        }
+      }
+    },
+    {
+      "name": "com.example:mac-only:1.0",
+      "rules": [
+        { "action": "allow", "os": { "name": "osx" } },
+        { "action": "disallow", "os": { "name": "linux", "arch": "x86" } }
+      ],
+      "downloads": {
+        "artifact": {
+          "path": "com/example/mac-only/1.0/mac-only-1.0.jar",
+          "sha1": "889900aabbccddeeff0011223344556677889900",
+          "size": 4096,
+          "url": "https://libraries.minecraft.net/com/example/mac-only/1.0/mac-only-1.0.jar"
+        }
+      }
+    },
+    {
+      "name": "com.example:modern-native:2.0",
+      "downloads": {
+        "artifact": {
+          "path": "com/example/modern-native/2.0/modern-native-2.0.jar",
+          "sha1": "9900aabbccddeeff001122334455667788990011",
+          "size": 12345,
+          "url": "https://libraries.minecraft.net/com/example/modern-native/2.0/modern-native-2.0.jar"
+        }
+      },
+      "natives": { "windows": "natives-windows" },
+      "extract": { "exclude": ["META-INF/"] }
+    }
+  ],
+  "logging": {
+    "client": {
+      "argument": "-Dlog4j.configurationFile=${path}",
+      "file": {
+        "id": "client-1.12.xml",
+        "sha1": "aabbccddeeff0011223344556677889900112233",
+        "size": 1234,
+        "url": "https://piston-data.mojang.com/v1/objects/aabbccddeeff0011223344556677889900112233/client-1.12.xml"
+      },
+      "type": "log4j2-xml"
+    }
+  },
+  "unknownFutureField": { "kept": "ignored" }
+}

@@ -394,6 +394,7 @@ pub fn plan(pack: &ResolvedPack, options: &PlanOptions) -> ResolveReport {
                 .url
                 .as_deref()
                 .is_none_or(str::is_empty)
+                && artifact.provider_file.local_path.is_none()
             {
                 issues.push(PlanIssue::new(PlanIssueKind::MissingDownloadUrl {
                     id: id.clone(),
@@ -484,6 +485,7 @@ mod tests {
             hashes: ArtifactHashes::from_sha256(sha256),
             distribution_allowed: true,
             url: url.map(str::to_owned),
+            local_path: None,
             side: Side::Both,
         }
     }
@@ -584,6 +586,21 @@ mod tests {
         );
         assert!(report.codes().any(|code| code == "unknown_source"));
         assert!(report.codes().any(|code| code == "missing_download_url"));
+    }
+
+    #[test]
+    fn local_file_without_url_is_installable() {
+        // a Git blob or local artifact store resolves to local_path and no url
+        let mut artifact = artifact("a", "mods/a.jar", &"a".repeat(64), Side::Both);
+        artifact.provider_file.url = None;
+        artifact.provider_file.local_path = Some(std::path::PathBuf::from("C:/cache/blob"));
+        let pack = pack(vec![artifact]);
+        let report = plan(&pack, &PlanOptions::new(Environment::Client));
+        assert!(
+            !report.codes().any(|code| code == "missing_download_url"),
+            "{:?}",
+            report.issues
+        );
     }
 
     #[test]

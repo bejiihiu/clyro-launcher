@@ -5,23 +5,18 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Git repository access: clone, fetch, inspect and publish through gix"
+description = "Git repository access: clone, fetch, inspect and publish through libgit2"
 publish = false
-
-[lints.cargo]
-unused_dependencies = "allow"
 
 [dependencies]
 credential-store = { path = "../credential-store" }
 launcher-utils = { path = "../launcher-utils" }
-pack-core = { path = "../pack-core" }
-gix.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-sha2.workspace = true
-tempfile.workspace = true
+git2 = { version = "0.21.0", default-features = false, features = ["https", "ssh", "vendored-libgit2", "unstable-sha256"] }
 thiserror.workspace = true
-time.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 url.workspace = true
+walkdir.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

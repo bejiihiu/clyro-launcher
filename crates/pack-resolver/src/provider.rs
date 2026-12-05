@@ -13,10 +13,14 @@
 //!   with their declared dependencies;
 //! - [`ContentProvider::version_files`] returns the files of one version;
 //! - [`ContentProvider::resolve_file`] turns an [`ArtifactSource`] into the final
-//!   downloadable object with its authoritative metadata.
+//!   downloadable object with its authoritative metadata;
+//! - [`ContentProvider::resolve_file_with`] does the same while accepting size and
+//!   hashes the caller already holds, so a remote source that cannot report its own
+//!   metadata still resolves to a verifiable object.
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::Arc;
 
@@ -407,6 +411,12 @@ pub struct ProviderFile {
     /// Download URL. Absent for purely local sources.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+    /// Local file, when the provider materialized the bytes itself.
+    ///
+    /// This is a machine-local cache path, not pack identity. A lock never stores
+    /// it: the bytes are re-resolved or restored into the content store instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_path: Option<PathBuf>,
     /// Side the file targets.
     pub side: Side,
 }
@@ -422,6 +432,34 @@ impl ProviderFile {
             distribution_allowed: self.distribution_allowed,
             primary: true,
             side: Some(self.side),
+        }
+    }
+}
+
+/// Metadata a caller already knows about an artifact.
+///
+/// A manifest dependency or a draft lock may carry a size and hashes an import
+/// recorded. The resolver forwards them to the provider so a source whose own
+/// metadata is incomplete (a remote artifact-store object, a direct URL without a
+/// `Content-Length`) can still produce a lockable file. Resolution never invents a
+/// digest: a provider only echoes these values or uses them to verify bytes.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProvidedArtifact {
+    /// Expected size, when the caller knows it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
+    /// Hashes from the lock or the pack metadata. Preserved verbatim.
+    #[serde(default, skip_serializing_if = "ArtifactHashes::is_empty")]
+    pub hashes: ArtifactHashes,
+}
+
+impl ProvidedArtifact {
+    /// Builds the value that carries the known size and hashes, if any were given.
+    pub fn from_parts(size: Option<u64>, hashes: ArtifactHashes) -> Option<Self> {
+        if size.is_none() && hashes.is_empty() {
+            None
+        } else {
+            Some(Self { size, hashes })
         }
     }
 }
@@ -453,6 +491,64 @@ pub trait ContentProvider: Send + Sync {
 
     /// Resolve a source into its authoritative download object.
     async fn resolve_file(&self, source: &ArtifactSource) -> Result<ProviderFile, ProviderError>;
+
+    /// Resolve a source while accepting metadata the caller already holds.
+    ///
+    /// The default ignores `provided` and calls [`Self::resolve_file`]. Providers
+    /// that can use a known size or hash (artifact stores, direct HTTP, Git) should
+    /// override it; catalog providers whose API is authoritative may keep the
+    /// default.
+    async fn resolve_file_with(
+        &self,
+        source: &ArtifactSource,
+        provided: Option<&ProvidedArtifact>,
+    ) -> Result<ProviderFile, ProviderError> {
+        let _ = provided;
+        self.resolve_file(source).await
+    }
+}
+
+/// Checks caller-provided size and hashes against a resolved file.
+///
+/// Only fields the provider actually published are compared: a provider that
+/// omits a digest is not a mismatch, but a value that disagrees with the declared
+/// one is. Returns a human-readable reason on the first disagreement.
+pub fn check_provided(file: &ProviderFile, provided: &ProvidedArtifact) -> Result<(), String> {
+    if let Some(size) = provided.size
+        && file.size != 0
+        && file.size != size
+    {
+        return Err(format!(
+            "provider size {} does not match the declared {size}",
+            file.size
+        ));
+    }
+    for (algorithm, declared, published) in [
+        (
+            "sha256",
+            provided.hashes.sha256.as_deref(),
+            file.hashes.sha256.as_deref(),
+        ),
+        (
+            "sha1",
+            provided.hashes.sha1.as_deref(),
+            file.hashes.sha1.as_deref(),
+        ),
+        (
+            "sha512",
+            provided.hashes.sha512.as_deref(),
+            file.hashes.sha512.as_deref(),
+        ),
+    ] {
+        if let (Some(declared), Some(published)) = (declared, published)
+            && declared != published
+        {
+            return Err(format!(
+                "provider {algorithm} does not match the declared digest"
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Map a source to the provider id that must handle it.

@@ -1,0 +1,17 @@
+{
+  "objects": {
+    "minecraft/lang/en_US.lang": {
+      "hash": "123456789abcdef0123456789abcdef012345678",
+      "size": 101010
+    },
+    "sound/step/grass1.ogg": {
+      "hash": "23456789abcdef0123456789abcdef0123456789",
+      "size": 98765
+    },
+    "minecraft/sounds.json": {
+      "hash": "3456789abcdef0123456789abcdef0123456789a",
+      "size": 4321
+    }
+  },
+  "virtual": true
+}

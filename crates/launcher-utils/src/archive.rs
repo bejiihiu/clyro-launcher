@@ -11,6 +11,8 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use unicode_normalization::UnicodeNormalization;
+
 use crate::error::{ArchiveError, PathError, Result, UtilsError};
 use crate::paths::normalize_relative;
 
@@ -115,11 +117,13 @@ pub fn check_total_size(limits: &ArchiveLimits, current: u64, additional: u64) -
     Ok(requested)
 }
 
-/// Tracks exact duplicates and case collisions across an archive.
+/// Tracks exact duplicates, case collisions and Unicode-normalization collisions
+/// across an archive.
 #[derive(Debug, Default)]
 pub struct PathTracker {
     exact: HashMap<String, String>,
     folded: HashMap<String, String>,
+    normalized: HashMap<String, String>,
 }
 
 impl PathTracker {
@@ -140,8 +144,10 @@ impl PathTracker {
 
     /// Insert a normalized relative path.
     ///
-    /// Rejects the same path twice (after `.` normalization) and rejects two
-    /// paths whose case-folded keys collide.
+    /// Rejects the same path twice (after `.` normalization), two paths whose
+    /// case-folded keys collide, and two paths that are canonically equivalent
+    /// after Unicode normalization (an NFC and an NFD spelling of the same name
+    /// land on the same file on APFS/HFS+ and some Windows APIs).
     pub fn insert(&mut self, relative: &Path) -> Result<()> {
         let display = relative.display().to_string();
         let name = relative
@@ -150,6 +156,7 @@ impl PathTracker {
         let components = normalize_relative(Path::new(entry_relative(name)))?;
         let key = components.join("/");
         let folded = key.to_lowercase();
+        let normalized: String = folded.nfc().collect();
 
         if let Some(first) = self.exact.get(&key) {
             return Err(UtilsError::Archive {
@@ -167,9 +174,18 @@ impl PathTracker {
                 },
             });
         }
+        if let Some(first) = self.normalized.get(&normalized) {
+            return Err(UtilsError::Archive {
+                reason: ArchiveError::UnicodeCollision {
+                    first: first.clone(),
+                    second: display,
+                },
+            });
+        }
 
         self.exact.insert(key, display.clone());
-        self.folded.insert(folded, display);
+        self.folded.insert(folded, display.clone());
+        self.normalized.insert(normalized, display);
         Ok(())
     }
 }
@@ -367,6 +383,21 @@ mod tests {
             collision,
             Err(UtilsError::Archive {
                 reason: ArchiveError::CaseCollision { .. }
+            })
+        ));
+        assert_eq!(tracker.len(), 1);
+    }
+
+    #[test]
+    fn tracker_rejects_canonically_equivalent_names() {
+        let mut tracker = PathTracker::new();
+        // café.jar with a precomposed U+00E9, then the e + combining acute U+0301 spelling
+        tracker.insert(Path::new("mods/caf\u{00e9}.jar")).unwrap();
+        let collision = tracker.insert(Path::new("mods/cafe\u{0301}.jar"));
+        assert!(matches!(
+            collision,
+            Err(UtilsError::Archive {
+                reason: ArchiveError::UnicodeCollision { .. }
             })
         ));
         assert_eq!(tracker.len(), 1);

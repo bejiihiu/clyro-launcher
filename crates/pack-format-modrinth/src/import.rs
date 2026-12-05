@@ -220,10 +220,12 @@ fn validate_download_url(value: &str) -> Result<(), PackError> {
         field: "files[].downloads",
         detail: "not a valid URL".to_owned(),
     })?;
-    if parsed.scheme() != "https" {
+    // Real packs use https. A local mirror/test origin on loopback is the same
+    // carve-out the trust policy already makes; everything else still needs TLS.
+    if parsed.scheme() != "https" && !(parsed.scheme() == "http" && is_loopback_host(&parsed)) {
         return Err(PackError::InvalidUrl {
             field: "files[].downloads",
-            detail: "download URLs must use https".to_owned(),
+            detail: "download URLs must use https (plain http is allowed on loopback)".to_owned(),
         });
     }
     if parsed.host_str().is_none_or(str::is_empty) {
@@ -239,6 +241,15 @@ fn validate_download_url(value: &str) -> Result<(), PackError> {
         });
     }
     Ok(())
+}
+
+fn is_loopback_host(parsed: &url::Url) -> bool {
+    match parsed.host() {
+        Some(url::Host::Ipv4(address)) => address.is_loopback(),
+        Some(url::Host::Ipv6(address)) => address.is_loopback(),
+        Some(url::Host::Domain(name)) => name.eq_ignore_ascii_case("localhost"),
+        None => false,
+    }
 }
 
 fn build_manifest(
@@ -278,6 +289,8 @@ fn build_manifest(
             } else {
                 DependencyRelation::Optional
             },
+            size: None,
+            hashes: pack_core::ArtifactHashes::default(),
         });
     }
 
@@ -569,5 +582,15 @@ mod tests {
         let temp = tempfile::tempdir().expect("tempdir");
         let error = read_document(temp.path(), INDEX_FILE).expect_err("missing");
         assert_eq!(error.code(), "not_recognized");
+    }
+
+    #[test]
+    fn download_urls_allow_loopback_http_but_not_public_http() {
+        validate_download_url("https://cdn.example.org/a.jar").expect("https");
+        validate_download_url("http://127.0.0.1:8080/a.jar").expect("loopback v4");
+        validate_download_url("http://[::1]:8080/a.jar").expect("loopback v6");
+        validate_download_url("http://localhost:8080/a.jar").expect("localhost");
+        let error = validate_download_url("http://cdn.example.org/a.jar").expect_err("public http");
+        assert_eq!(error.code(), "invalid_url");
     }
 }

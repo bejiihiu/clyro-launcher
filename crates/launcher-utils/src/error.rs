@@ -271,4 +271,14 @@ pub enum ArchiveError {
         /// Colliding spelling.
         second: String,
     },
+
+    /// Two entries are canonically equivalent Unicode (NFC and NFD spellings of
+    /// the same name) and would land on the same file on a normalizing filesystem.
+    #[error("Unicode normalization collision between `{first}` and `{second}`")]
+    UnicodeCollision {
+        /// First spelling seen.
+        first: String,
+        /// Colliding spelling.
+        second: String,
+    },
 }

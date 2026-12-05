@@ -402,9 +402,8 @@ impl GarbageCollector {
         // keep the newest N orphans as a safety buffer
         if retention.keep_newest_unreferenced > 0 && !candidates.is_empty() {
             candidates.sort_by(|left, right| {
-                right
-                    .idle_seconds
-                    .cmp(&left.idle_seconds)
+                left.idle_seconds
+                    .cmp(&right.idle_seconds)
                     .then_with(|| left.artifact_id.cmp(&right.artifact_id))
             });
             let keep = retention.keep_newest_unreferenced.min(candidates.len());
@@ -1006,6 +1005,37 @@ mod tests {
                 .iter()
                 .any(|skip| skip.reason == GcSkipReason::RetainedNewest)
         );
+    }
+
+    #[tokio::test]
+    async fn retention_keeps_the_most_recently_used_orphan() {
+        let (_dir, db, collector, data_root) = fixture().await;
+        let now = now_unix();
+        let older = now - 10_000;
+        let newer = now - 100;
+        for (id, hash, created) in [
+            ("older", "f".repeat(64), older),
+            ("newer", "1".repeat(64), newer),
+        ] {
+            write_object(&data_root, &hash, id.as_bytes());
+            db.artifacts()
+                .insert(&artifact(id, &hash, id.len() as i64, created))
+                .await
+                .expect("insert");
+        }
+        let plan = collector
+            .plan(RetentionPolicy {
+                grace_seconds: 10,
+                keep_newest_unreferenced: 1,
+                max_candidates: 10,
+            })
+            .await
+            .expect("plan");
+        assert_eq!(plan.candidates.len(), 1);
+        assert_eq!(plan.candidates[0].artifact_id, "older");
+        assert!(plan.skipped.iter().any(|skip| {
+            skip.artifact_id == "newer" && skip.reason == GcSkipReason::RetainedNewest
+        }));
     }
 
     #[tokio::test]

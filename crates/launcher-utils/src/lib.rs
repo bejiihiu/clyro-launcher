@@ -11,6 +11,7 @@
 //! - [`ids`], [`time`], [`progress`], [`bytes`] — small value types and
 //!   formatting used by logs, events and the UI.
 //! - [`retry`] — one backoff policy implementation shared by download/metadata.
+//! - [`net`] — host classification for SSRF checks on redirect chains.
 //! - [`lock`] — advisory cross-process locks.
 //! - [`dirs`] — OS data/config/cache roots; no hard-coded `%APPDATA%`.
 //! - [`json`] — typed atomic JSON round-trips.
@@ -30,6 +31,7 @@ pub mod hash;
 pub mod ids;
 pub mod json;
 pub mod lock;
+pub mod net;
 pub mod paths;
 pub mod progress;
 pub mod retry;
@@ -54,6 +56,9 @@ pub use hash::{
 pub use ids::{OperationId, TraceId};
 pub use json::{JsonFormat, atomic_write_json, read_json, write_json};
 pub use lock::FileLock;
+pub use net::{
+    is_link_local_host, is_local_or_private_host, is_loopback_host, redirect_enters_local,
+};
 pub use paths::{
     MAX_COMPONENT_BYTES, canonicalize_within, case_fold_key, is_within, normalize_relative,
     safe_join, sanitize_file_name, validate_relative_path,

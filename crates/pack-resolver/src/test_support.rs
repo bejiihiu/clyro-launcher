@@ -16,8 +16,9 @@ use semver::Version;
 
 use crate::error::ProviderError;
 use crate::provider::{
-    ContentProvider, ProjectRef, ProjectSummary, ProjectType, ProviderDependency, ProviderFile,
-    ProviderFileRef, ProviderId, SearchQuery, VersionQuery, VersionRef, VersionSummary,
+    ContentProvider, ProjectRef, ProjectSummary, ProjectType, ProvidedArtifact, ProviderDependency,
+    ProviderFile, ProviderFileRef, ProviderId, SearchQuery, VersionQuery, VersionRef,
+    VersionSummary, check_provided,
 };
 
 /// Order in which the in-memory provider returns versions.
@@ -194,6 +195,16 @@ impl ContentProvider for MemoryProvider {
                 .values()
                 .flatten()
                 .find(|file| file.filename == *path),
+            ArtifactSource::Git { commit, path, .. } => self.files.get(commit).and_then(|files| {
+                files
+                    .iter()
+                    .find(|file| file.filename == path.rsplit('/').next().unwrap_or(path))
+            }),
+            ArtifactSource::ArtifactStore { object, .. } => self
+                .files
+                .values()
+                .flatten()
+                .find(|file| file.file_id == *object),
             _ => None,
         };
         found.cloned().ok_or_else(|| ProviderError::NotFound {
@@ -201,6 +212,23 @@ impl ContentProvider for MemoryProvider {
             kind: "file",
             id: source.kind_tag().to_owned(),
         })
+    }
+
+    async fn resolve_file_with(
+        &self,
+        source: &ArtifactSource,
+        provided: Option<&ProvidedArtifact>,
+    ) -> Result<ProviderFile, ProviderError> {
+        let file = self.resolve_file(source).await?;
+        if let Some(provided) = provided
+            && let Err(reason) = check_provided(&file, provided)
+        {
+            return Err(ProviderError::InvalidResponse {
+                provider: self.id.to_string(),
+                message: reason,
+            });
+        }
+        Ok(file)
     }
 }
 
@@ -276,6 +304,7 @@ pub(crate) fn file(
         hashes: ArtifactHashes::from_sha256(sha256),
         distribution_allowed,
         url: Some(format!("https://cdn.example.org/{filename}")),
+        local_path: None,
         side: Side::Both,
     }
 }
@@ -333,5 +362,7 @@ pub(crate) fn dependency(
         target: target.to_owned(),
         side: Side::Both,
         relation,
+        size: None,
+        hashes: pack_core::ArtifactHashes::default(),
     }
 }

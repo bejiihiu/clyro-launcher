@@ -5,20 +5,23 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Content provider backed by Git repositories"
+description = "Content provider that resolves immutable Git blobs into a local content cache"
 publish = false
 
-[lints.cargo]
-unused_dependencies = "allow"
-
 [dependencies]
-credential-store = { path = "../credential-store" }
+async-trait.workspace = true
+# 0.21.0: MIT/Apache-2.0, wraps libgit2 1.9. Windows HTTPS uses WinHTTP; no git.exe.
+git2 = { version = "0.21.0", default-features = false, features = ["https"] }
+hex.workspace = true
 launcher-utils = { path = "../launcher-utils" }
 pack-core = { path = "../pack-core" }
+pack-resolver = { path = "../pack-resolver" }
 repository-git = { path = "../repository-git" }
-serde.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 url.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

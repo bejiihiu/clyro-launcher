@@ -2,10 +2,16 @@
 //!
 //! Importing a `.mrpack` gives us an exact artifact list with SHA-1/SHA-512 but
 //! no SHA-256, because that digest only exists once the file has been downloaded.
-//! The import therefore produces a [`LockStage::Draft`] lock. After the download
-//! engine has verified the external hash and computed SHA-256, this helper fills
-//! the digests in and produces a [`LockStage::Final`] lock that can be installed
-//! and published.
+//! A CurseForge import has even less: file ids only, no name, size or hash. The
+//! provider resolves those before this helper runs. The import therefore produces
+//! a [`LockStage::Draft`] lock. After the download engine has verified the external
+//! hash and computed SHA-256, this helper fills the digests in and produces a
+//! [`LockStage::Final`] lock that can be installed and published.
+//!
+//! The draft must already have its final target and size: this helper only adds
+//! SHA-256, it does not perform provider resolution. If an artifact already
+//! carries a SHA-256, the computed digest must equal it; a mismatch is a typed
+//! error instead of a silent identity swap.
 //!
 //! The input is never mutated: the draft stays valid, and a caller can inspect
 //! both documents if it needs to.
@@ -50,6 +56,18 @@ pub fn finalize_lock(
             });
         };
         validate_hash(&artifact.label(), "sha256", sha256)?;
+        // a draft may already carry an identity digest; computed bytes that
+        // disagree mean the draft and the download are different files, so never
+        // silently overwrite one identity with the other
+        if let Some(existing) = artifact.hashes.sha256.as_deref()
+            && existing != sha256
+        {
+            return Err(PackError::HashMismatch {
+                item: artifact.label(),
+                expected: existing.to_owned(),
+                actual: sha256.clone(),
+            });
+        }
         artifact.hashes.sha256 = Some(sha256.clone());
     }
 
@@ -155,6 +173,23 @@ mod tests {
         let error = finalize_lock(&draft(), &BTreeMap::from([("alpha".into(), "abc".into())]))
             .expect_err("bad digest");
         assert_eq!(error.code(), "invalid_hash");
+    }
+
+    #[test]
+    fn existing_identity_digest_must_match_the_computed_one() {
+        let mut draft = draft();
+        draft.artifacts[0].hashes.sha256 = Some(sha256(9));
+
+        let same = finalize_lock(&draft, &BTreeMap::from([("alpha".into(), sha256(9))]))
+            .expect("same digest finalizes");
+        assert_eq!(
+            same.artifacts[0].hashes.sha256.as_deref(),
+            Some(sha256(9).as_str())
+        );
+
+        let error = finalize_lock(&draft, &BTreeMap::from([("alpha".into(), sha256(10))]))
+            .expect_err("different bytes must not be accepted");
+        assert_eq!(error.code(), "hash_mismatch");
     }
 
     #[test]

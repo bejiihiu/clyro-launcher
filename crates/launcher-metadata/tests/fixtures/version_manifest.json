@@ -1,0 +1,66 @@
+{
+  "latest": {
+    "release": "26.3",
+    "snapshot": "26.4-rc-1"
+  },
+  "versions": [
+    {
+      "id": "26.4-rc-1",
+      "type": "snapshot",
+      "url": "https://piston-meta.mojang.com/v1/packages/12da65c7bd9c13d0ab40073c7541139e828d7650/26.4-rc-1.json",
+      "time": "2026-12-03T12:35:52+00:00",
+      "releaseTime": "2026-12-03T12:29:10+00:00",
+      "sha1": "12da65c7bd9c13d0ab40073c7541139e828d7650",
+      "complianceLevel": 1
+    },
+    {
+      "id": "26.3",
+      "type": "release",
+      "url": "https://piston-meta.mojang.com/v1/packages/11223344556677889900aabbccddeeff00112233/26.3.json",
+      "time": "2026-11-24T10:31:42+00:00",
+      "releaseTime": "2026-11-24T10:29:10+00:00",
+      "sha1": "11223344556677889900aabbccddeeff00112233",
+      "complianceLevel": 1
+    },
+    {
+      "id": "1.8.9",
+      "type": "release",
+      "url": "https://launchermeta.mojang.com/v1/packages/aabbccddeeff0011223344556677889900112233/1.8.9.json",
+      "time": "2015-12-03T09:24:33+00:00",
+      "releaseTime": "2015-12-03T09:24:33+00:00",
+      "sha1": "aabbccddeeff0011223344556677889900112233",
+      "complianceLevel": 0
+    },
+    {
+      "id": "1.6.4",
+      "type": "release",
+      "url": "https://launchermeta.mojang.com/v1/packages/d8e9f00112233445566778899aabbccddeeff001/1.6.4.json",
+      "time": "2013-09-19T15:51:52+00:00",
+      "releaseTime": "2013-09-19T15:51:52+00:00",
+      "sha1": "d8e9f00112233445566778899aabbccddeeff001",
+      "complianceLevel": 0
+    },
+    {
+      "id": "b1.7.3",
+      "type": "old_beta",
+      "url": "https://launchermeta.mojang.com/v1/packages/44556677889900aabbccddeeff00112233445566/b1.7.3.json",
+      "time": "2011-07-08T23:00:00+00:00",
+      "releaseTime": "2011-07-08T23:00:00+00:00"
+    },
+    {
+      "id": "a1.2.6",
+      "type": "old_alpha",
+      "url": "https://launchermeta.mojang.com/v1/packages/556677889900aabbccddeeff0011223344556677/a1.2.6.json",
+      "time": "2010-12-03T00:00:00+00:00",
+      "releaseTime": "2010-12-03T00:00:00+00:00",
+      "security": { "experimental": true }
+    },
+    {
+      "id": "rd-132211",
+      "type": "old_alpha",
+      "url": "https://launchermeta.mojang.com/v1/packages/6677889900aabbccddeeff001122334455667788/rd-132211.json",
+      "time": "2009-05-13T20:11:00+00:00",
+      "releaseTime": "2009-05-13T20:11:00+00:00"
+    }
+  ]
+}

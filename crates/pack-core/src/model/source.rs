@@ -91,6 +91,23 @@ impl ArtifactSource {
         !matches!(self, Self::Embedded { .. })
     }
 
+    /// True when the source identifies a file by an immutable provider id instead
+    /// of by bytes we already hold.
+    ///
+    /// A draft lock may carry such an artifact with no hash and a zero size,
+    /// because the provider resolves the file name, size and digests later.
+    /// `Direct` still needs a hash: a bare URL does not tell us what the bytes
+    /// will be. `Embedded` already has bytes, so it must be verified immediately.
+    pub const fn is_provider_resolvable(&self) -> bool {
+        matches!(
+            self,
+            Self::Modrinth { .. }
+                | Self::CurseForge { .. }
+                | Self::Git { .. }
+                | Self::ArtifactStore { .. }
+        )
+    }
+
     /// Source-specific paths that have to pass the path guard as well.
     pub fn relative_paths(&self) -> Vec<&str> {
         match self {
@@ -164,5 +181,44 @@ mod tests {
         let error = serde_json::from_str::<ArtifactSource>(r#"{"type":"ftp","url":"x"}"#)
             .expect_err("unknown tag");
         assert!(error.to_string().contains("unknown variant"));
+    }
+
+    #[test]
+    fn only_id_based_sources_are_provider_resolvable() {
+        let resolvable = [
+            ArtifactSource::Modrinth {
+                project_id: "p".into(),
+                version_id: "v".into(),
+                file_id: "f".into(),
+            },
+            ArtifactSource::CurseForge {
+                project_id: 1,
+                file_id: 2,
+            },
+            ArtifactSource::Git {
+                repository: "https://example.org/repo.git".into(),
+                commit: "a".repeat(40),
+                path: "artifacts/a.jar".into(),
+            },
+            ArtifactSource::ArtifactStore {
+                store: "r2".into(),
+                object: "packs/a.jar".into(),
+            },
+        ];
+        for source in resolvable {
+            assert!(source.is_provider_resolvable(), "{source:?}");
+        }
+        assert!(
+            !ArtifactSource::Direct {
+                url: "https://example.org/a.jar".into()
+            }
+            .is_provider_resolvable()
+        );
+        assert!(
+            !ArtifactSource::Embedded {
+                path: "objects/a".into()
+            }
+            .is_provider_resolvable()
+        );
     }
 }

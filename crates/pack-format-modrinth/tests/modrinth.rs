@@ -570,6 +570,8 @@ fn embedded_pack(root: &Path) -> ResolvedPack {
             target: "config/foo.json".to_owned(),
             side: Side::Both,
             relation: DependencyRelation::Required,
+            size: None,
+            hashes: ArtifactHashes::default(),
         }],
         overrides: OverrideLayout::default(),
         icon: None,
@@ -678,6 +680,8 @@ fn direct_pack(root: &Path, url: &str) -> ResolvedPack {
             target: "mods/remote.jar".to_owned(),
             side: Side::Both,
             relation: DependencyRelation::Required,
+            size: None,
+            hashes: ArtifactHashes::default(),
         }],
         overrides: OverrideLayout::default(),
         icon: None,
@@ -758,10 +762,13 @@ async fn metadata_losses_are_reported_and_fail_on_loss_is_honored() {
 #[tokio::test]
 async fn credential_download_urls_are_refused() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let pack = direct_pack(
-        temp.path(),
-        "https://user:password@cdn.example.org/remote.jar",
-    );
+    // build a valid pack first, then inject the credential URL the way a hostile
+    // or careless lock would carry it; validation refuses it at the gate
+    let mut pack = direct_pack(temp.path(), "https://cdn.example.org/remote.jar");
+    let credentialed = "https://user:password@cdn.example.org/remote.jar";
+    pack.lock.artifacts[0].source = ArtifactSource::Direct {
+        url: credentialed.to_owned(),
+    };
     let error = ModrinthExporter::new()
         .export(&pack, ExportOptions::default())
         .await

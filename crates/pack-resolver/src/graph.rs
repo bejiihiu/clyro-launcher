@@ -12,7 +12,7 @@ use pack_core::{
     ArtifactKind, ArtifactSource, DependencyId, DependencyRelation, Side, VersionConstraint,
 };
 
-use crate::provider::{ProviderFile, ProviderId, VersionSummary};
+use crate::provider::{ProvidedArtifact, ProviderFile, ProviderId, VersionSummary};
 
 /// Identity of one project inside one provider.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -54,6 +54,8 @@ pub(crate) struct NodeMeta {
     pub side: Side,
     pub required: bool,
     pub origin: NodeOrigin,
+    /// Size/hashes the manifest declared for a fixed source.
+    pub provided: Option<ProvidedArtifact>,
 }
 
 /// One accumulated version requirement.

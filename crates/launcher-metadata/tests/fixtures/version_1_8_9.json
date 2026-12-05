@@ -1,0 +1,91 @@
+{
+  "id": "1.8.9",
+  "type": "release",
+  "time": "2015-12-03T09:24:33+00:00",
+  "releaseTime": "2015-12-03T09:24:33+00:00",
+  "mainClass": "net.minecraft.client.main.Main",
+  "assets": "1.8",
+  "assetIndex": {
+    "id": "1.8",
+    "sha1": "aabbccddeeff0011223344556677889900112233",
+    "size": 157134,
+    "totalSize": 124847594,
+    "url": "https://launchermeta.mojang.com/v1/packages/aabbccddeeff0011223344556677889900112233/1.8.json"
+  },
+  "downloads": {
+    "client": {
+      "sha1": "b0c0e2d1c7e2f3a4b5c6d7e8f90123456789abcd",
+      "size": 9682957,
+      "url": "https://launcher.mojang.com/v1/objects/b0c0e2d1c7e2f3a4b5c6d7e8f90123456789abcd/client.jar"
+    },
+    "server": {
+      "sha1": "c1d1e2f3a4b5c6d7e8f90123456789abcdef0123",
+      "size": 9862073,
+      "url": "https://launcher.mojang.com/v1/objects/c1d1e2f3a4b5c6d7e8f90123456789abcdef0123/server.jar"
+    }
+  },
+  "minecraftArguments": "--username ${auth_player_name} --version ${version_name} --gameDir ${game_directory} --assetsDir ${assets_root} --assetIndex ${assets_index_name} --uuid ${auth_uuid} --accessToken ${auth_access_token} --userProperties ${user_properties} --userType ${user_type}",
+  "libraries": [
+    {
+      "name": "org.lwjgl.lwjgl:lwjgl:2.9.4-nightly-20150209",
+      "downloads": {
+        "artifact": {
+          "path": "org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209.jar",
+          "sha1": "d2e3f4a5b6c7d8e9f00112233445566778899aab",
+          "size": 1047168,
+          "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209.jar"
+        },
+        "classifiers": {
+          "natives-windows": {
+            "path": "org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209-natives-windows.jar",
+            "sha1": "e3f4a5b6c7d8e9f00112233445566778899aabbc",
+            "size": 612345,
+            "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209-natives-windows.jar"
+          },
+          "natives-linux": {
+            "path": "org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209-natives-linux.jar",
+            "sha1": "f4a5b6c7d8e9f00112233445566778899aabbccd",
+            "size": 598765,
+            "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209-natives-linux.jar"
+          },
+          "natives-osx": {
+            "path": "org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209-natives-osx.jar",
+            "sha1": "a5b6c7d8e9f00112233445566778899aabbccdde",
+            "size": 501234,
+            "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209-natives-osx.jar"
+          }
+        }
+      },
+      "natives": {
+        "linux": "natives-linux",
+        "windows": "natives-windows",
+        "osx": "natives-osx"
+      }
+    },
+    {
+      "name": "com.mojang:realms:1.7.59",
+      "rules": [{ "action": "allow", "os": { "name": "osx" } }],
+      "downloads": {
+        "artifact": {
+          "path": "com/mojang/realms/1.7.59/realms-1.7.59.jar",
+          "sha1": "b6c7d8e9f00112233445566778899aabbccddeef",
+          "size": 221000,
+          "url": "https://libraries.minecraft.net/com/mojang/realms/1.7.59/realms-1.7.59.jar"
+        }
+      }
+    }
+  ],
+  "logging": {
+    "client": {
+      "argument": "-Dlog4j.configurationFile=${path}",
+      "file": {
+        "id": "client-1.7.xml",
+        "sha1": "c7d8e9f00112233445566778899aabbccddeeff0",
+        "size": 1234,
+        "url": "https://launcher.mojang.com/v1/objects/c7d8e9f00112233445566778899aabbccddeeff0/client-1.7.xml"
+      },
+      "type": "log4j2-xml"
+    }
+  },
+  "complianceLevel": 0
+}

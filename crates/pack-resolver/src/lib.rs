@@ -72,9 +72,10 @@ pub use error::{
 pub use output::{Provenance, ResolutionWarning, ResolvedArtifact, ResolvedPack};
 pub use plan::{PlanIssue, PlanIssueKind, PlanOptions, PlanSeverity, ResolveReport, plan};
 pub use provider::{
-    ContentProvider, ProjectRef, ProjectSummary, ProjectType, ProviderDependency,
+    ContentProvider, ProjectRef, ProjectSummary, ProjectType, ProvidedArtifact, ProviderDependency,
     ProviderDependencyKind, ProviderFile, ProviderFileRef, ProviderId, ProviderRegistry,
-    SearchQuery, VersionQuery, VersionRef, VersionSummary, provider_id_for_source, source_tag,
+    SearchQuery, VersionQuery, VersionRef, VersionSummary, check_provided, provider_id_for_source,
+    source_tag,
 };
 pub use request::{OptionalPolicy, PinSet, ResolveMode, ResolveRequest, VersionPin};
 pub use resolve::{Resolver, resolve};

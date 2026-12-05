@@ -8,10 +8,11 @@ repository.workspace = true
 description = "Modpack installation planning and commit on top of the launcher install engine"
 publish = false
 
-[lints.cargo]
-unused_dependencies = "allow"
-
 [dependencies]
+async-trait.workspace = true
+futures.workspace = true
+launcher-core = { path = "../launcher-core" }
+launcher-db = { path = "../launcher-db" }
 launcher-download = { path = "../launcher-download" }
 launcher-install = { path = "../launcher-install" }
 launcher-storage = { path = "../launcher-storage" }
@@ -19,12 +20,12 @@ launcher-utils = { path = "../launcher-utils" }
 pack-core = { path = "../pack-core" }
 pack-lock = { path = "../pack-lock" }
 pack-resolver = { path = "../pack-resolver" }
-pack-security = { path = "../pack-security" }
-pack-sync = { path = "../pack-sync" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-time.workspace = true
 tokio.workspace = true
-tracing.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+semver.workspace = true
+tempfile.workspace = true
