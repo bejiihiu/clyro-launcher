@@ -106,6 +106,7 @@ impl E2eEnv {
             max_redirects: 5,
             max_body_bytes: 8 * 1024 * 1024,
             retry: launcher_metadata::RetryConfig::default(),
+            proxy: None,
         };
         let mojang = Arc::new(
             MojangMetadata::new(
