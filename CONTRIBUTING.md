@@ -11,14 +11,15 @@ issues go through [SECURITY.md](SECURITY.md), not the public issue tracker.
 
 ### Toolchain
 
-- Stable Rust, 1.88 or newer. Edition 2024.
+- Rust **1.89 or newer**, edition 2024. The repository pins Rust 1.100.0 in
+  `rust-toolchain.toml`; CI builds with the current stable toolchain.
 - `rustfmt` and `clippy` components:
 
   ```bash
   rustup toolchain install stable --component rustfmt --component clippy
   ```
 
-- A C/C++ toolchain. gpui and a few native dependencies are compiled from source.
+- A C/C++ toolchain. gpui, libgit2 and a few native dependencies are compiled from source.
 - Linux needs the system packages listed in the [README](README.md#requirements).
 
 ### Get the code
@@ -35,14 +36,40 @@ The first build compiles gpui from a pinned Zed tag and can take several minutes
 
 ```bash
 cargo run                                   # desktop app
+cargo check --workspace --all-targets       # compile the whole workspace
 cargo test --workspace                      # all tests
 cargo test -p launcher-storage              # one crate
 cargo fmt --all                             # format before committing
 cargo clippy --workspace --all-targets -- -D warnings
+cargo doc --workspace --no-deps --exclude clyro-launcher
 ```
 
 Run `cargo fmt` before opening a pull request. CI checks formatting with
 `cargo fmt --all -- --check` and will fail on unformatted code.
+
+## Workspace and crate map
+
+The repository is one Cargo workspace: the gpui package at the root and the libraries
+under `crates/`. Dependencies point in one direction only:
+
+```text
+launcher-utils -> db / pack-core / pack-security -> launcher-core / pack-lock
+  -> storage / metadata / formats -> download / resolver -> install / runtime
+  -> launch -> launcher-api -> desktop app
+```
+
+The pack crates form a separate island. Only `pack-install` and `pack-workflow` bridge
+into the launcher stack, and launcher crates must never depend on a pack crate.
+`launcher-api` is the only crate the desktop application may call.
+
+See [docs/CRATES.md](docs/CRATES.md) for the responsibility and dependencies of every
+crate, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the data flow. Architecture
+decisions live in [docs/ADR/](docs/ADR/). If a change alters a documented decision, add a
+new ADR that supersedes the old one.
+
+New shared functionality goes into the lowest crate that owns it; do not copy a helper
+into another crate. If you believe a new dependency is needed, check whether a maintained
+crate already solves the problem and explain the choice in the pull request.
 
 ## Workflow
 
@@ -85,6 +112,9 @@ The workspace uses default `rustfmt` settings. Beyond formatting:
 - No `unwrap`, `expect` or `panic!` outside tests and `main`. Return typed errors with
   `thiserror`, keep the context chain, and never put secrets in `Display`, `Debug` or log
   output.
+- No `todo!`, `unimplemented!`, placeholder success paths or fake implementations in
+  library code. Test doubles belong in `#[cfg(test)]` and only at external boundaries
+  such as HTTP, the clock or process spawn.
 - Log with `tracing` and structured fields. Include the operation id (instance,
   installation, download, artifact, loader) so a user report can be traced end to end.
 - All filesystem access goes through the storage abstraction or a documented path
@@ -94,7 +124,10 @@ The workspace uses default `rustfmt` settings. Beyond formatting:
   and hash mismatches.
 - Put shared helpers in `launcher-utils` instead of copying them between crates. The
   dependency direction is one-way and must not gain cycles.
-- Public items get doc comments that explain the contract, not the syntax.
+- Public items get doc comments that explain the contract, not the syntax. Crate roots use
+  `#![warn(missing_docs)]`.
+- Documentation belongs in `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`
+  and `docs/`. Keep it in sync with the code in the same pull request.
 
 Comments should be human and explain *why* something is done. Write user-facing strings
 in clean, grammatical English.
@@ -109,6 +142,25 @@ in clean, grammatical English.
   for our own domain logic.
 - Concurrency and filesystem code should have tests for the failure path: interrupted
   writes, partial downloads, hash mismatches and colliding paths.
+- Archive, path traversal, processor policy and lockfile tests are part of the release
+  gate; do not weaken them to make a change pass.
+
+## Review expectations
+
+A pull request is ready to merge when:
+
+- the change is small enough to review and does one thing;
+- the tests cover both the success path and the failure path it touches;
+- the error types are typed and recoverable where the UI can act on them;
+- no secret, token or absolute private path appears in an error, log or event;
+- public APIs have doc comments and the architecture docs still describe the code;
+- the dependency direction is unchanged, or a new ADR explains why it changed;
+- `cargo fmt`, `clippy -D warnings`, `cargo check` and `cargo test` pass on Windows and
+  Linux.
+
+Reviewers look for correct invariants first, then clarity, then style. A green CI run is
+necessary but not sufficient: a change that hides a failure, skips a validation or adds a
+second implementation of an existing mechanism will be sent back.
 
 ## Pull request checklist
 
@@ -116,8 +168,8 @@ in clean, grammatical English.
 - [ ] Tests cover the new behavior and the failure path.
 - [ ] `cargo fmt --all` was run.
 - [ ] `cargo clippy --workspace --all-targets -- -D warnings` is clean.
-- [ ] `cargo test --workspace` passes locally.
-- [ ] Documentation and `CHANGELOG.md` are updated when behavior changes.
+- [ ] `cargo check --workspace --all-targets` and `cargo test --workspace` pass locally.
+- [ ] Documentation, `docs/` and `CHANGELOG.md` are updated when behavior changes.
 - [ ] No secrets, tokens, personal data or generated build output are included.
 - [ ] Commits follow Conventional Commits.
 

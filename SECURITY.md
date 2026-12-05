@@ -2,14 +2,14 @@
 
 ## Supported versions
 
-Clyro Launcher is pre-1.0. Only the latest commit on `main` and the most recent tagged
-release receive security fixes. Older tags are kept for reproducibility but are not
-patched.
+Clyro Launcher is pre-1.0 and has no tagged release yet. Only the latest commit on
+`main` receives security fixes. When the first tag exists, the most recent 0.x release
+will be supported and older tags will be kept for reproducibility but not patched.
 
 | Version | Supported |
 | ------- | --------- |
 | `main` (unreleased) | Yes |
-| Latest tagged 0.x release | Yes |
+| Latest tagged 0.x release | No tagged release yet |
 | Any older release | No |
 
 ## Reporting a vulnerability
@@ -40,16 +40,32 @@ vulnerability itself.
 
 In scope:
 
-- The launcher core crates: storage, downloads, metadata parsing, resolution,
-  installation, processors, launch, backup and modpack handling.
-- Archive extraction and path handling, including zip traversal, symlinks, duplicate
-  entries, case collisions and compression bombs.
-- Integrity verification, lockfile handling, trust policy and release/signature checks.
-- Credential handling: OAuth flows, token storage in the OS keyring and secret leakage
-  through logs, manifests or errors.
+- The launcher core crates: shared path and archive guards, content-addressed storage,
+  installation transactions and recovery, garbage collection, storage-root relocation,
+  downloads and resume, metadata parsing and caching, dependency resolution,
+  installation and loader adapters, launch and process management, backup/restore,
+  instance import/export, and diagnostics redaction.
+- Archive extraction and path handling, including ZIP traversal, symlinks, duplicate
+  entries, case collisions, special files and compression bombs.
+- Integrity verification, content hashing, lockfile handling, draft/final lock
+  validation, trust policy and release/signature checks.
+- Credential handling: OAuth and device-code flows, token storage in the OS credential
+  store, and secret leakage through logs, events, errors, diagnostic bundles or
+  manifests.
 - The installer and processor execution policy, including any path that could run
-  attacker-controlled code without explicit user consent.
-- The updater and Git publishing flows.
+  attacker-controlled code without explicit user consent, allowlist bypass, output
+  verification bypass or environment leakage.
+- Java runtime provisioning from Mojang or Adoptium, including archive extraction,
+  hash/size verification and executable permission handling.
+- Modpack providers and formats: Modrinth, CurseForge, direct HTTP, Git blobs, artifact
+  stores, native packs, `.mrpack`, CurseForge ZIP, Prism/MultiMC and Packwiz, including
+  distribution-rule enforcement and URL redaction.
+- Git access and publishing through libgit2, GitHub and GitLab: clone, fetch, commit,
+  tag, push, release upload and credential handling.
+- The facade and event stream, including whether a token, signed URL, private path or
+  file content can reach the UI.
+- The desktop application once it is wired to `launcher-api`, including any path that
+  bypasses the facade to touch the database, filesystem or game process directly.
 
 Out of scope:
 
