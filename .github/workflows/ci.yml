@@ -17,12 +17,55 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   RUST_BACKTRACE: "1"
+  # The checked-in toolchain file pins a windows-gnu host for local development.
+  # CI runners already have a working native host toolchain, so override it
+  # instead of trying to install a foreign triple.
+  RUSTUP_TOOLCHAIN: stable
 
 jobs:
-  check:
-    name: ${{ matrix.os }}
+  fmt:
+    name: fmt
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+  deny:
+    name: cargo-deny
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.22.3
+
+      - name: Check licenses and advisories
+        run: cargo deny check licenses advisories
+
+  test:
+    name: test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -35,33 +78,27 @@ jobs:
 
       - name: Install Linux system dependencies
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential clang lld cmake pkg-config \
-            libasound2-dev libfontconfig-dev libwayland-dev libxkbcommon-dev \
-            libxkbcommon-x11-dev libx11-xcb-dev libvulkan1 libssl-dev libgit2-dev \
-            libzstd-dev libglib2.0-dev libva-dev libsqlite3-dev
+        uses: ./.github/actions/linux-deps
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: clippy
 
       - name: Cache cargo registry and target
         uses: Swatinem/rust-cache@v2
-
-      - name: Check formatting
-        run: cargo fmt --all -- --check
+        with:
+          cache-on-failure: true
 
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
-
-      - name: Check
-        run: cargo check --workspace --all-targets
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
       - name: Test
-        run: cargo test --workspace
+        run: cargo test --workspace --all-features --locked
 
-      - name: Build
-        run: cargo build --workspace
+      - name: Build (desktop app included)
+        run: cargo build --workspace --locked
+
+      - name: Docs
+        if: runner.os == 'Linux'
+        run: cargo doc --workspace --no-deps --locked

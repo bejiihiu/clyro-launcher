@@ -16,6 +16,11 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # gpui is pinned to a zed tag on purpose; moving it is a coordinated code
+      # change, not a routine version bump.
+      - dependency-name: "gpui"
+      - dependency-name: "gpui_platform"
 
   - package-ecosystem: github-actions
     directory: "/"
@@ -26,6 +31,9 @@ updates:
     commit-message:
       prefix: "chore(ci)"
     groups:
-      actions:
+      actions-minor-patch:
         patterns:
           - "*"
+        update-types:
+          - minor
+          - patch

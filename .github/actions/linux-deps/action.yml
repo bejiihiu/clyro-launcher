@@ -1,0 +1,22 @@
+name: Linux system dependencies
+description: Install the X11, Wayland, font, audio and Vulkan packages gpui needs on Ubuntu runners.
+
+runs:
+  using: composite
+  steps:
+    - name: Install apt packages
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          build-essential pkg-config cmake clang lld llvm \
+          libasound2-dev libfontconfig-dev libglib2.0-dev libssl-dev \
+          libgit2-dev libva-dev libvulkan1 libwayland-dev libx11-xcb-dev \
+          libxkbcommon-dev libxkbcommon-x11-dev libzstd-dev libsqlite3-dev
+        # Ubuntu 24.04+ ships gcc-14 and needs the matching C++20 headers for
+        # the C++ dependencies of the GPU stack. Older images have no such
+        # package, so install it only when apt knows about it.
+        if apt-cache show libstdc++-14-dev >/dev/null 2>&1; then
+          sudo apt-get install -y --no-install-recommends libstdc++-14-dev
+        fi
