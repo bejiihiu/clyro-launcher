@@ -8,6 +8,8 @@ Before 1.0, minor versions may contain breaking changes; they are called out exp
 
 ## [Unreleased]
 
+## [0.1.0-alpha.1] - 2026-12-05
+
 ### Added
 
 - Single Cargo workspace combining the gpui desktop application, the launcher library
@@ -83,10 +85,10 @@ Before 1.0, minor versions may contain breaking changes; they are called out exp
 - Pack import source acquisition: an HTTP(S) archive URL with an optional SHA-256, and a
   Git repository at a branch, tag or commit with an optional subdirectory. Sources are
   staged in the cache, and Git provenance records the resolved immutable commit.
-- Proxy passthrough for the download, metadata and runtime clients (`http`, `https`,
-  `socks5`, `socks5h` in the transport; HTTP/HTTPS in the desktop validator), with
-  credentials redacted from logs and snapshots, plus live download-limit changes that
-  apply to queued transfers without interrupting running ones.
+- Proxy passthrough for the download, metadata, runtime and modpack provider clients
+  (`http`, `https`, `socks5`, `socks5h`), with credentials redacted from logs and
+  snapshots, plus live download-limit changes that apply to queued transfers without
+  interrupting running ones.
 - A criterion benchmark crate (`launcher-bench`) for hashing, CAS, pack parsing and
   locking, resolver, sync planning and text diffing, with deterministic local fixtures.
 - Repository documentation: README, contribution and security policies, architecture
@@ -118,13 +120,15 @@ Before 1.0, minor versions may contain breaking changes; they are called out exp
 
 ### Known limitations
 
-- The desktop does not yet expose a content/world browser, previous-generation instance
-  rollback, URL/Git import fields, a shared version install, per-instance Java strategy
-  editing, selective fork apply, SOCKS proxy settings or hot config reload.
-- The saved proxy is used by the download, metadata and runtime clients only; modpack
-  provider and Git hosting traffic still follows the platform proxy.
+- The desktop does not yet expose URL/Git import fields, a shared version install,
+  per-instance Java strategy editing or hot config reload.
+- The saved proxy reaches the download, metadata, runtime and modpack provider clients
+  and, where libgit2 supports it, Git. libgit2 cannot use SOCKS proxies or proxy
+  credentials, so Git operations fall back to the platform proxy for those.
 - Installer processors run in a capped JVM with consent, not in an OS sandbox; see
   [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
-- There is no tagged release yet.
+- This is the first tagged build (`0.1.0-alpha.1`) and it is an alpha: the desktop
+  gaps above still apply, and APIs may change before 1.0.
 
-[Unreleased]: https://github.com/bejiihiu/clyro-launcher/commits/main
+[Unreleased]: https://github.com/bejiihiu/clyro-launcher/compare/v0.1.0-alpha.1...main
+[0.1.0-alpha.1]: https://github.com/bejiihiu/clyro-launcher/releases/tag/v0.1.0-alpha.1
