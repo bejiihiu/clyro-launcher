@@ -1,18 +1,17 @@
-// clyro launcher (CL) — native gpui port of the stitch mockup.
+// clyro launcher (CL) — native gpui desktop client for the launcher core.
 //
 // дизайн не 1-в-1 с макетом: фиолетовый AI-слоп заменён на тёмный лес + мох,
-// зато структура, данные и сценарии те же. вся логика ходит через
-// `service::LauncherService`, так что мок меняется на настоящий git/процесс
-// без переписывания ui.
+// зато структура и сценарии те же. данные и команды идут только через
+// `launcher_api` (crate `launcher-api`), а этот слой лишь рисует состояние.
 //
 // mingw-линкер ругается «multiple non-default manifests» — это он мержит
 // манифест gpui со своим, на работу не влияет
 #![allow(linker_messages)]
 
 mod app;
-mod auth;
+mod app_state;
+mod client;
 mod icons;
-mod service;
 mod theme;
 mod ui;
 
@@ -24,14 +23,18 @@ use gpui_platform::application;
 
 impl Render for LauncherApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let content_w = ui::content::content_width(window, self.details_open);
-        let cols = ui::content::grid_cols(content_w);
-
         // gpui hands us the viewport in logical pixels and scales the scene when
         // painting, so lay the shell out in that same logical space.
         let viewport = window.viewport_size();
         let root_w = f32::from(viewport.width);
         let root_h = f32::from(viewport.height);
+
+        // the inspector is useful but it is the first thing to drop when the
+        // window gets narrow; the grid keeps the full content width instead of
+        // squeezing every column.
+        let show_details = self.details_open && self.nav == app::Nav::Instances && root_w >= 1120.;
+        let content_w = ui::content::content_width(window, show_details);
+        let cols = ui::content::grid_cols(content_w);
 
         div()
             .flex()
@@ -42,6 +45,9 @@ impl Render for LauncherApp {
             .text_color(theme::text())
             .font_family(theme::font_ui())
             .child(ui::overlays::titlebar(self, cx))
+            .when(self.state.offline, |el| {
+                el.child(ui::overlays::offline_banner(cx))
+            })
             .child(
                 div()
                     .flex()
@@ -50,9 +56,7 @@ impl Render for LauncherApp {
                     .w_full()
                     .child(ui::sidebar::sidebar(self, cx))
                     .child(ui::content::main_area(self, cols, content_w, cx))
-                    .when(self.details_open && self.nav == app::Nav::Instances, |el| {
-                        el.child(ui::details::details(self, cx))
-                    }),
+                    .when(show_details, |el| el.child(ui::details::details(self, cx))),
             )
             .when(self.filter_open, |el| {
                 el.child(ui::overlays::filter_dropdown(self, cx))
@@ -66,8 +70,23 @@ impl Render for LauncherApp {
             .when(self.edit.is_some(), |el| {
                 el.child(ui::overlays::edit_modal(self, cx))
             })
+            .when(self.confirm_delete.is_some(), |el| {
+                el.child(ui::overlays::confirm_delete(self, cx))
+            })
             .when(self.ms_login.is_some(), |el| {
                 el.child(ui::overlays::microsoft_modal(self, cx))
+            })
+            .when(self.pack_overlay.is_some(), |el| {
+                el.child(ui::screens::modpacks::overlay(self, window, cx))
+            })
+            .when(self.aux_dialog.is_some(), |el| {
+                el.child(ui::overlays::aux_modal(self, cx))
+            })
+            .when(self.world_restore_for.is_some(), |el| {
+                el.child(ui::overlays::world_restore_modal(self, cx))
+            })
+            .when(self.confirm_action.is_some(), |el| {
+                el.child(ui::overlays::confirm_action_modal(self, cx))
             })
             .child(ui::overlays::toast(self, cx))
     }

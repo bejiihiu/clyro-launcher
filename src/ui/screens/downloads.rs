@@ -1,36 +1,36 @@
-//! downloads: the transfer queue with live progress.
+//! downloads: the real transfer queue with live progress.
 
 use gpui::{AnyElement, Context, FontWeight, div, prelude::*, px};
 
 use crate::app::{DownloadFilter, LauncherApp};
+use crate::app_state::{Download, DownloadState};
 use crate::icons;
-use crate::service::{Download, DownloadState};
 use crate::theme;
-use crate::ui::screens::{download_color, download_icon, download_wash, icon_tile};
+use crate::ui::screens::{download_color, download_wash, icon_tile};
 use crate::ui::widgets;
 
 pub fn render(app: &LauncherApp, cx: &mut Context<LauncherApp>) -> AnyElement {
     let all = app.downloads();
     let active = all
         .iter()
-        .filter(|d| d.state == DownloadState::Active)
+        .filter(|row| matches!(row.state, DownloadState::Active | DownloadState::Verifying))
         .count();
     let queued = all
         .iter()
-        .filter(|d| d.state == DownloadState::Queued)
+        .filter(|row| row.state == DownloadState::Queued)
         .count();
     let done = all
         .iter()
-        .filter(|d| d.state == DownloadState::Done)
+        .filter(|row| row.state == DownloadState::Done)
         .count();
     let failed = all
         .iter()
-        .filter(|d| d.state == DownloadState::Failed)
+        .filter(|row| matches!(row.state, DownloadState::Failed | DownloadState::Cancelled))
         .count();
 
     let visible: Vec<&Download> = all
         .iter()
-        .filter(|d| app.download_filter.matches(d.state))
+        .filter(|row| app.download_filter.matches(row.state))
         .collect();
 
     let filtered = visible.len();
@@ -41,6 +41,7 @@ pub fn render(app: &LauncherApp, cx: &mut Context<LauncherApp>) -> AnyElement {
         DownloadFilter::All,
         DownloadFilter::Active,
         DownloadFilter::Finished,
+        DownloadFilter::Failed,
     ] {
         let chosen = app.download_filter == filter;
         filters = filters.child(widgets::chip_tab(
@@ -53,38 +54,60 @@ pub fn render(app: &LauncherApp, cx: &mut Context<LauncherApp>) -> AnyElement {
 
     let head = div()
         .flex()
+        .flex_none()
         .items_center()
-        .gap(px(10.))
-        .h(px(26.))
-        .px(px(12.))
+        .gap(px(12.))
+        .h(px(30.))
+        .px(px(14.))
         .border_b_1()
-        .border_color(theme::line_soft())
-        .bg(theme::ink().opacity(0.25))
-        .text_size(px(9.))
+        .border_color(theme::border_soft())
+        .bg(theme::bg().opacity(0.25))
+        .text_size(px(theme::TEXT_MICRO))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(theme::text_faint())
-        .child(div().w(px(30.)).flex_none())
+        .text_color(theme::subtle())
+        .child(div().w(px(32.)).flex_none())
         .child(div().flex_1().child("TRANSFER"))
-        .child(div().w(px(104.)).child("STATE"))
+        .child(div().w(px(108.)).child("STATE"))
         .child(div().w(px(178.)).child("ACTIONS"));
 
-    let list = widgets::list_panel().child(head).children(
-        visible
-            .iter()
-            .enumerate()
-            .map(|(ix, dl)| download_row(dl, ix, cx))
-            .collect::<Vec<_>>(),
-    );
-
-    let body: AnyElement = if visible.is_empty() {
+    let body: AnyElement = if app.loading() {
+        widgets::empty_state(
+            icons::CLOCK,
+            "Opening the launcher",
+            "The download queue is read from the database after startup.",
+            None,
+        )
+    } else if visible.is_empty() {
+        let action = (app.download_filter != DownloadFilter::All).then(|| {
+            widgets::ghost_button(
+                "dl-show-all",
+                "Show all transfers",
+                None,
+                theme::subtle(),
+                cx.listener(|this, _, _, cx| this.set_download_filter(DownloadFilter::All, cx)),
+            )
+        });
         widgets::empty_state(
             icons::DOWNLOAD,
             "No transfers here",
-            "Switch the filter or queue a mod from a repository.",
-            None,
+            if shown == 0 {
+                "The launcher queue is empty. Installing an instance fills it with real files."
+            } else {
+                "Switch the filter to see the rest of the queue."
+            },
+            action,
         )
     } else {
-        list.into_any_element()
+        widgets::list_panel()
+            .child(head)
+            .children(
+                visible
+                    .iter()
+                    .enumerate()
+                    .map(|(ix, row)| download_row(row, ix, cx))
+                    .collect::<Vec<_>>(),
+            )
+            .into_any_element()
     };
 
     widgets::page("downloads-scroll")
@@ -93,39 +116,32 @@ pub fn render(app: &LauncherApp, cx: &mut Context<LauncherApp>) -> AnyElement {
                 .flex_none()
                 .flex()
                 .items_center()
-                .gap(px(30.))
-                .px(px(4.))
+                .gap(px(32.))
+                .px(px(2.))
                 .child(widgets::stat(
                     format!("{active}"),
                     "downloading",
                     if active > 0 {
-                        theme::moss()
+                        theme::success()
                     } else {
-                        theme::text_dim()
+                        theme::muted()
                     },
                 ))
-                .child(widgets::stat(
-                    queued.to_string(),
-                    "queued",
-                    theme::text_dim(),
-                ))
-                .child(widgets::stat(
-                    done.to_string(),
-                    "finished",
-                    theme::text_dim(),
-                ))
+                .child(widgets::stat(queued.to_string(), "queued", theme::muted()))
+                .child(widgets::stat(done.to_string(), "finished", theme::muted()))
                 .child(widgets::stat(
                     failed.to_string(),
                     "failed",
                     if failed > 0 {
                         theme::danger()
                     } else {
-                        theme::text_dim()
+                        theme::muted()
                     },
                 ))
                 .child(div().flex_1())
                 .child(filters),
         )
+        .child(limits(app, cx))
         .child(widgets::section(
             "QUEUE",
             Some(format!("{filtered} of {shown} transfers")),
@@ -134,10 +150,150 @@ pub fn render(app: &LauncherApp, cx: &mut Context<LauncherApp>) -> AnyElement {
         .into_any_element()
 }
 
-fn download_row(dl: &Download, index: usize, cx: &mut Context<LauncherApp>) -> AnyElement {
-    let color = download_color(dl.state);
-    let wash = download_wash(dl.state);
-    let id = dl.id.clone();
+fn limits(app: &LauncherApp, cx: &mut Context<LauncherApp>) -> AnyElement {
+    let mut panel = div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .p(px(14.))
+        .rounded(px(theme::R_LG))
+        .bg(theme::surface())
+        .border_1()
+        .border_color(theme::border())
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .child(
+                    div()
+                        .flex_1()
+                        .text_size(px(theme::TEXT_SMALL))
+                        .text_color(theme::muted())
+                        .child("Concurrency for the transfer queue. Saving applies it to the running scheduler immediately; queued transfers start under the new cap and active transfers keep their slot."),
+                )
+                .child(stepper(
+                    "limit-global-down",
+                    "limit-global-up",
+                    app.limits_global,
+                    cx.listener(|this, _, _, cx| this.adjust_limit_global(-1, cx)),
+                    cx.listener(|this, _, _, cx| this.adjust_limit_global(1, cx)),
+                ))
+                .child(
+                    div()
+                        .text_size(px(theme::TEXT_MICRO))
+                        .text_color(theme::subtle())
+                        .child("global"),
+                )
+                .child(stepper(
+                    "limit-host-down",
+                    "limit-host-up",
+                    app.limits_per_host,
+                    cx.listener(|this, _, _, cx| this.adjust_limit_per_host(-1, cx)),
+                    cx.listener(|this, _, _, cx| this.adjust_limit_per_host(1, cx)),
+                ))
+                .child(
+                    div()
+                        .text_size(px(theme::TEXT_MICRO))
+                        .text_color(theme::subtle())
+                        .child("per host"),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(2.))
+                        .child(widgets::icon_button(
+                            "limit-rps-down",
+                            icons::MINUS,
+                            12.,
+                            theme::subtle(),
+                            cx.listener(|this, _, _, cx| this.adjust_limit_rps(-1, cx)),
+                        ))
+                        .child(
+                            div()
+                                .w(px(38.))
+                                .flex()
+                                .justify_center()
+                                .text_size(px(theme::TEXT_MICRO))
+                                .font_family(theme::font_mono())
+                                .text_color(theme::accent())
+                                .child(
+                                    app.limits_rps
+                                        .map(|rate| rate.to_string())
+                                        .unwrap_or_else(|| "off".to_owned()),
+                                ),
+                        )
+                        .child(widgets::icon_button(
+                            "limit-rps-up",
+                            icons::PLUS,
+                            12.,
+                            theme::subtle(),
+                            cx.listener(|this, _, _, cx| this.adjust_limit_rps(1, cx)),
+                        )),
+                )
+                .child(
+                    div()
+                        .text_size(px(theme::TEXT_MICRO))
+                        .text_color(theme::subtle())
+                        .child("req/s"),
+                )
+                .child(widgets::ghost_button(
+                    "limit-save",
+                    "Save limits",
+                    Some(icons::CHECK),
+                    theme::subtle(),
+                    cx.listener(|this, _, _, cx| this.save_download_limits(cx)),
+                )),
+        );
+    if let Some(error) = &app.download_error {
+        panel = panel.child(widgets::error_note(error));
+    }
+    panel.into_any_element()
+}
+
+fn stepper(
+    down: &'static str,
+    up: &'static str,
+    value: usize,
+    on_down: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
+    on_up: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
+) -> AnyElement {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(2.))
+        .child(widgets::icon_button(
+            down,
+            icons::MINUS,
+            12.,
+            theme::subtle(),
+            on_down,
+        ))
+        .child(
+            div()
+                .w(px(34.))
+                .flex()
+                .justify_center()
+                .text_size(px(theme::TEXT_BODY))
+                .font_family(theme::font_mono())
+                .text_color(theme::accent())
+                .child(value.to_string()),
+        )
+        .child(widgets::icon_button(
+            up,
+            icons::PLUS,
+            12.,
+            theme::subtle(),
+            on_up,
+        ))
+        .into_any_element()
+}
+
+fn download_row(row: &Download, index: usize, cx: &mut Context<LauncherApp>) -> AnyElement {
+    let color = download_color(row.state);
+    let wash = download_wash(row.state);
+    let id = row.id.clone();
 
     let mut actions = div()
         .flex()
@@ -145,14 +301,14 @@ fn download_row(dl: &Download, index: usize, cx: &mut Context<LauncherApp>) -> A
         .justify_end()
         .gap(px(6.))
         .w(px(178.));
-    match dl.state {
-        DownloadState::Active | DownloadState::Queued => {
+    match row.state {
+        DownloadState::Active | DownloadState::Queued | DownloadState::Verifying => {
             let id = id.clone();
             actions = actions.child(widgets::small_action(
-                format!("dl-pause-{}", dl.id),
+                format!("dl-pause-{}", row.id),
                 "Pause",
                 Some(icons::PAUSE),
-                theme::gold(),
+                theme::warning(),
                 cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     this.download_toggle(id.clone(), window, cx);
@@ -162,23 +318,23 @@ fn download_row(dl: &Download, index: usize, cx: &mut Context<LauncherApp>) -> A
         DownloadState::Paused => {
             let id = id.clone();
             actions = actions.child(widgets::small_action(
-                format!("dl-resume-{}", dl.id),
+                format!("dl-resume-{}", row.id),
                 "Resume",
                 Some(icons::PLAY),
-                theme::moss(),
+                theme::accent(),
                 cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     this.download_toggle(id.clone(), window, cx);
                 }),
             ));
         }
-        DownloadState::Failed => {
+        DownloadState::Failed | DownloadState::Cancelled => {
             let id = id.clone();
             actions = actions.child(widgets::small_action(
-                format!("dl-retry-{}", dl.id),
+                format!("dl-retry-{}", row.id),
                 "Retry",
                 Some(icons::SYNC),
-                theme::text_faint(),
+                theme::subtle(),
                 cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     this.download_retry(id.clone(), window, cx);
@@ -188,27 +344,40 @@ fn download_row(dl: &Download, index: usize, cx: &mut Context<LauncherApp>) -> A
         DownloadState::Done => {}
     }
     actions = actions.child(widgets::icon_button(
-        format!("dl-remove-{}", dl.id),
+        format!("dl-remove-{}", row.id),
         icons::TRASH,
         13.,
-        theme::text_faint(),
+        theme::subtle(),
         cx.listener(move |this, _, window, cx| {
             cx.stop_propagation();
             this.download_remove(id.clone(), window, cx);
         }),
     ));
 
+    let detail = match row.error.as_deref() {
+        Some(error) => format!("{} · {} · {error}", row.source, row.size_line()),
+        None if row.state == DownloadState::Active => {
+            format!(
+                "{} · {} · {}",
+                row.source,
+                row.size_line(),
+                row.speed_line()
+            )
+        }
+        None => format!("{} · {}", row.source, row.size_line()),
+    };
+
     widgets::row(index)
-        .id(format!("dl-{}", dl.id))
-        .h(px(62.))
-        .child(icon_tile(download_icon(dl.kind), color, 30.))
+        .id(format!("dl-{}", row.id))
+        .h(px(64.))
+        .child(icon_tile(icons::DOWNLOAD, color, 32.))
         .child(
             div()
                 .flex()
                 .flex_col()
                 .flex_1()
                 .min_w(px(0.))
-                .gap(px(2.))
+                .gap(px(3.))
                 .child(
                     div()
                         .flex()
@@ -220,43 +389,38 @@ fn download_row(dl: &Download, index: usize, cx: &mut Context<LauncherApp>) -> A
                                 .flex_1()
                                 .min_w(px(0.))
                                 .truncate()
-                                .text_size(px(12.))
+                                .text_size(px(theme::TEXT_BODY + 0.5))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(theme::text())
-                                .child(dl.name.clone()),
+                                .child(row.name.clone()),
                         )
                         .child(
                             div()
                                 .flex_none()
-                                .text_size(px(9.5))
+                                .text_size(px(theme::TEXT_MICRO))
                                 .font_family(theme::font_mono())
                                 .text_color(color)
-                                .child(format!("{}%", dl.percent())),
+                                .child(format!("{}%", row.percent())),
                         ),
                 )
                 .child(
                     div()
-                        .text_size(px(9.5))
-                        .text_color(theme::text_faint())
+                        .text_size(px(theme::TEXT_MICRO))
+                        .text_color(theme::subtle())
                         .truncate()
-                        .child(format!(
-                            "{} · {} · {}",
-                            dl.source,
-                            dl.kind.label(),
-                            dl.size_line()
-                        )),
+                        .child(detail),
                 )
-                .child(div().mt(px(3.)).child(widgets::progress(
-                    dl.progress,
-                    if matches!(dl.state, DownloadState::Paused | DownloadState::Failed) {
+                .child(div().mt(px(4.)).child(widgets::progress(
+                    row.progress,
+                    if matches!(row.state, DownloadState::Paused | DownloadState::Failed) {
                         color
                     } else {
-                        theme::moss()
+                        theme::success()
                     },
                 ))),
         )
-        .child(div().flex().items_center().w(px(104.)).child(widgets::chip(
-            dl.state.label(),
+        .child(div().flex().items_center().w(px(108.)).child(widgets::chip(
+            row.state.label(),
             color,
             wash,
         )))

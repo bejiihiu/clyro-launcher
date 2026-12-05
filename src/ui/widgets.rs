@@ -1,8 +1,7 @@
 //! tiny building blocks shared by the screens.
 
 use gpui::{
-    AnyElement, ClickEvent, Div, ElementId, FontWeight, Rgba, Svg, Window, div, prelude::*, px,
-    rgb, svg,
+    AnyElement, ClickEvent, Div, ElementId, FontWeight, Rgba, Svg, Window, div, prelude::*, px, svg,
 };
 
 use crate::theme;
@@ -30,6 +29,7 @@ pub fn voxel_icon(layers: &[crate::icons::VoxelLayer], size: f32) -> Div {
 pub fn label(text: impl Into<gpui::SharedString>, size: f32, color: Rgba) -> Div {
     div()
         .text_size(px(size))
+        .line_height(px(size * 1.35))
         .text_color(color)
         .child(text.into())
 }
@@ -40,9 +40,11 @@ pub fn semibold(text: impl Into<gpui::SharedString>, size: f32, color: Rgba) -> 
 
 pub fn section_label(text: &str) -> Div {
     div()
-        .text_size(px(10.))
+        .flex_none()
+        .text_size(px(theme::TEXT_MICRO))
+        .line_height(px(14.))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(theme::text_faint())
+        .text_color(theme::subtle())
         .child(text.to_uppercase())
 }
 
@@ -50,15 +52,16 @@ pub fn key_hint(text: &str) -> Div {
     div()
         .flex()
         .items_center()
-        .h(px(18.))
-        .px(px(5.))
-        .rounded(px(4.))
+        .justify_center()
+        .h(px(19.))
+        .px(px(6.))
+        .rounded(px(theme::R_SM))
         .border_1()
-        .border_color(theme::line())
-        .bg(theme::ink().opacity(0.5))
-        .text_size(px(9.5))
+        .border_color(theme::border())
+        .bg(theme::bg().opacity(0.55))
+        .text_size(px(theme::TEXT_MICRO))
         .font_family(theme::font_mono())
-        .text_color(theme::text_faint())
+        .text_color(theme::subtle())
         .child(text.to_string())
 }
 
@@ -76,19 +79,19 @@ pub fn primary_button(
         .items_center()
         .justify_center()
         .gap(px(7.))
-        .h(px(34.))
-        .px(px(14.))
-        .rounded(px(6.))
-        .bg(theme::moss())
-        .text_color(theme::ink())
-        .text_size(px(12.))
+        .h(px(theme::CONTROL_H))
+        .px(px(13.))
+        .rounded(px(theme::R_MD))
+        .bg(theme::accent())
+        .text_color(theme::bg())
+        .text_size(px(theme::TEXT_SMALL + 1.))
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
-        .when(loading, |el| el.opacity(0.7))
-        .hover(|s| s.bg(rgb(0x9ce6a1)))
-        .active(|s| s.bg(rgb(0x74c97c)))
+        .when(loading, |el| el.opacity(0.66))
+        .hover(|s| s.bg(theme::moss_bright()))
+        .active(|s| s.bg(theme::moss_pressed()))
         .when_some(icon_data, |el, data| {
-            el.child(icon_svg(data, 15., theme::ink()))
+            el.child(icon_svg(data, 15., theme::bg()))
         })
         .child(text.into())
         .on_click(on_click)
@@ -109,18 +112,18 @@ pub fn ghost_button(
         .items_center()
         .justify_center()
         .gap(px(6.))
-        .h(px(32.))
-        .px(px(10.))
-        .rounded(px(6.))
-        .bg(theme::raised())
+        .h(px(theme::CONTROL_H))
+        .px(px(11.))
+        .rounded(px(theme::R_MD))
+        .bg(theme::surface())
         .border_1()
-        .border_color(theme::line())
-        .text_size(px(11.5))
+        .border_color(theme::border())
+        .text_size(px(theme::TEXT_SMALL))
         .font_weight(FontWeight::MEDIUM)
         .text_color(theme::text())
         .cursor_pointer()
-        .hover(|s| s.bg(theme::raised_hover()).border_color(theme::white_12()))
-        .active(|s| s.bg(theme::raised_active()))
+        .hover(|s| s.bg(theme::surface_hover()).border_color(theme::white_12()))
+        .active(|s| s.bg(theme::surface_active()))
         .when_some(icon_data, |el, data| {
             el.child(icon_svg(data, 14., icon_color))
         })
@@ -142,11 +145,11 @@ pub fn icon_button(
         .items_center()
         .justify_center()
         .size(px(28.))
-        .rounded(px(6.))
+        .rounded(px(theme::R_MD))
         .text_color(color)
         .cursor_pointer()
-        .hover(|s| s.bg(theme::raised_hover()).text_color(theme::text()))
-        .active(|s| s.bg(theme::raised_active()))
+        .hover(|s| s.bg(theme::surface_hover()).text_color(theme::text()))
+        .active(|s| s.bg(theme::surface_active()))
         .child(icon_svg(icon_data, size, color))
         .on_click(on_click)
         .into_any_element()
@@ -161,49 +164,39 @@ pub fn chip(text: impl Into<gpui::SharedString>, color: Rgba, wash: Rgba) -> Div
         .flex()
         .items_center()
         .gap(px(4.))
-        .h(px(18.))
-        .px(px(6.))
-        .rounded(px(4.))
+        .h(px(20.))
+        .px(px(7.))
+        .rounded(px(theme::R_SM))
         .bg(wash)
-        .text_size(px(9.5))
+        .text_size(px(theme::TEXT_MICRO))
+        .line_height(px(13.))
         .font_weight(FontWeight::MEDIUM)
         .text_color(color)
         .child(text.into())
 }
 
 pub fn divider() -> Div {
-    div().h(px(1.)).w_full().bg(theme::line_soft())
+    div().h(px(1.)).w_full().bg(theme::border_soft())
 }
 
 pub fn v_divider(height: f32) -> Div {
-    div().w(px(1.)).h(px(height)).bg(theme::line()).flex_none()
-}
-
-pub fn branch_chip(branch: &str) -> AnyElement {
     div()
-        .flex()
-        .items_center()
-        .gap(px(3.))
-        .h(px(16.))
-        .px(px(5.))
-        .rounded(px(3.))
-        .bg(theme::ink().opacity(0.55))
-        .border_1()
-        .border_color(theme::line_soft())
-        .text_size(px(9.))
-        .font_family(theme::font_mono())
-        .text_color(theme::text_faint())
-        .child(icon_svg(crate::icons::FORK, 9., theme::text_faint()))
-        .child(branch.to_string())
-        .into_any_element()
+        .w(px(1.))
+        .h(px(height))
+        .bg(theme::border())
+        .flex_none()
 }
 
-pub fn sync_chip(state: crate::service::SyncState) -> AnyElement {
-    use crate::service::SyncState;
+pub fn sync_chip(state: crate::app_state::InstanceHealth) -> AnyElement {
+    use crate::app_state::InstanceHealth;
     let (color, wash) = match state {
-        SyncState::Behind(_) => (theme::gold(), theme::gold_wash()),
-        SyncState::LocalChanges => (theme::sky(), gpui::rgba(0x86b7d81f)),
-        SyncState::Synced => (theme::moss(), theme::moss_wash()),
+        InstanceHealth::Working | InstanceHealth::Incomplete => {
+            (theme::warning(), theme::gold_wash())
+        }
+        InstanceHealth::Failed => (theme::danger(), theme::danger_wash()),
+        InstanceHealth::Locked => (theme::sky(), theme::sky_wash()),
+        InstanceHealth::New => (theme::subtle(), theme::white_08()),
+        InstanceHealth::Ready => (theme::success(), theme::moss_wash()),
     };
     chip(state.short(), color, wash).into_any_element()
 }
@@ -221,10 +214,10 @@ pub fn page(id: &'static str) -> gpui::Stateful<Div> {
         .min_h(px(0.))
         .w_full()
         .overflow_y_scroll()
-        .p(px(20.))
+        .p(px(24.))
         .flex()
         .flex_col()
-        .gap(px(14.))
+        .gap(px(16.))
 }
 
 pub fn list_panel() -> Div {
@@ -233,10 +226,22 @@ pub fn list_panel() -> Div {
         .flex_col()
         .flex_none()
         .w_full()
-        .rounded(px(10.))
-        .bg(theme::raised())
+        .rounded(px(theme::R_LG))
+        .bg(theme::surface())
         .border_1()
-        .border_color(theme::line())
+        .border_color(theme::border())
+        .overflow_hidden()
+}
+
+/// base card surface. screens add their own size and padding.
+pub fn card() -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .rounded(px(theme::R_LG))
+        .bg(theme::surface())
+        .border_1()
+        .border_color(theme::border())
         .overflow_hidden()
 }
 
@@ -244,11 +249,11 @@ pub fn row(index: usize) -> Div {
     div()
         .flex()
         .items_center()
-        .gap(px(10.))
-        .h(px(52.))
-        .px(px(12.))
+        .gap(px(12.))
+        .h(px(theme::ROW_H))
+        .px(px(14.))
         .when(index > 0, |el| {
-            el.border_t_1().border_color(theme::line_soft())
+            el.border_t_1().border_color(theme::border_soft())
         })
 }
 
@@ -263,9 +268,9 @@ pub fn section(title: &str, hint: Option<String>) -> AnyElement {
         .when_some(hint, |el, hint| {
             el.child(
                 div()
-                    .text_size(px(10.))
+                    .text_size(px(theme::TEXT_MICRO + 0.5))
                     .font_family(theme::font_mono())
-                    .text_color(theme::text_faint())
+                    .text_color(theme::subtle())
                     .child(hint),
             )
         })
@@ -286,17 +291,22 @@ pub fn small_action(
         .items_center()
         .justify_center()
         .gap(px(5.))
-        .h(px(26.))
-        .px(px(8.))
-        .rounded(px(5.))
-        .bg(theme::ink().opacity(0.45))
+        .h(px(theme::CONTROL_H_SM))
+        .px(px(9.))
+        .rounded(px(theme::R_SM))
+        .bg(theme::bg().opacity(0.35))
         .border_1()
-        .border_color(theme::line())
-        .text_size(px(10.5))
+        .border_color(theme::border())
+        .text_size(px(theme::TEXT_SMALL))
         .font_weight(FontWeight::MEDIUM)
-        .text_color(theme::text_dim())
+        .text_color(theme::muted())
         .cursor_pointer()
-        .hover(|s| s.bg(theme::raised_hover()).text_color(theme::text()))
+        .hover(|s| {
+            s.bg(theme::surface_hover())
+                .border_color(theme::white_12())
+                .text_color(theme::text())
+        })
+        .active(|s| s.bg(theme::surface_active()))
         .when_some(icon_data, |el, data| el.child(icon_svg(data, 11., color)))
         .child(label.into())
         .on_click(on_click)
@@ -318,7 +328,7 @@ pub fn text_field(
     div()
         .flex()
         .flex_col()
-        .gap(px(5.))
+        .gap(px(6.))
         .child(
             div()
                 .flex()
@@ -326,16 +336,20 @@ pub fn text_field(
                 .justify_between()
                 .child(
                     div()
-                        .text_size(px(10.5))
+                        .text_size(px(theme::TEXT_SMALL))
                         .font_weight(FontWeight::MEDIUM)
-                        .text_color(theme::text_dim())
+                        .text_color(if focused {
+                            theme::text()
+                        } else {
+                            theme::muted()
+                        })
                         .child(label.to_string()),
                 )
                 .when(required, |el| {
                     el.child(
                         div()
-                            .text_size(px(9.5))
-                            .text_color(theme::text_faint())
+                            .text_size(px(theme::TEXT_MICRO))
+                            .text_color(theme::subtle())
                             .child("required"),
                     )
                 }),
@@ -348,28 +362,32 @@ pub fn text_field(
                 .gap(px(2.))
                 .h(px(36.))
                 .px(px(10.))
-                .rounded(px(6.))
-                .bg(theme::ink())
+                .rounded(px(theme::R_MD))
+                .bg(theme::bg())
                 .border_1()
                 .border_color(if focused {
-                    theme::moss()
+                    theme::accent()
                 } else {
-                    theme::line()
+                    theme::border()
                 })
+                .when(focused, |el| el.shadow(theme::shadow_focus()))
                 .cursor_text()
-                .text_size(px(11.5))
+                .text_size(px(theme::TEXT_BODY))
                 .when(mono, |el| el.font_family(theme::font_mono()))
                 .on_mouse_down(gpui::MouseButton::Left, on_focus)
                 .when(value.is_empty(), |el| {
                     el.child(
                         div()
-                            .text_color(theme::text_faint())
+                            .flex_1()
+                            .truncate()
+                            .text_color(theme::subtle())
                             .child(placeholder.to_string()),
                     )
                 })
                 .when(!value.is_empty(), |el| {
                     el.child(
                         div()
+                            .flex_1()
                             .min_w(px(0.))
                             .truncate()
                             .text_color(theme::text())
@@ -377,7 +395,7 @@ pub fn text_field(
                     )
                 })
                 .when(caret, |el| {
-                    el.child(div().w(px(1.5)).h(px(14.)).bg(theme::moss()).flex_none())
+                    el.child(div().w(px(1.5)).h(px(15.)).bg(theme::accent()).flex_none())
                 }),
         )
         .into_any_element()
@@ -394,22 +412,22 @@ pub fn chip_tab(
         .flex()
         .items_center()
         .gap(px(5.))
-        .h(px(26.))
-        .px(px(9.))
-        .rounded(px(5.))
+        .h(px(28.))
+        .px(px(10.))
+        .rounded(px(theme::R_MD))
         .cursor_pointer()
         .bg(if active {
-            theme::raised_active()
+            theme::surface_active()
         } else {
-            theme::ink()
+            theme::bg()
         })
         .border_1()
         .border_color(if active {
             theme::white_12()
         } else {
-            theme::line_soft()
+            theme::border_soft()
         })
-        .text_size(px(10.5))
+        .text_size(px(theme::TEXT_SMALL))
         .font_weight(if active {
             FontWeight::MEDIUM
         } else {
@@ -418,9 +436,9 @@ pub fn chip_tab(
         .text_color(if active {
             theme::text()
         } else {
-            theme::text_faint()
+            theme::subtle()
         })
-        .hover(|s| s.text_color(theme::text()))
+        .hover(|s| s.bg(theme::surface_hover()).text_color(theme::text()))
         .child(label.into())
         .on_click(on_click)
         .into_any_element()
@@ -429,25 +447,29 @@ pub fn chip_tab(
 pub fn toggle_switch(active: bool) -> Div {
     div()
         .flex_none()
-        .w(px(30.))
-        .h(px(17.))
+        .w(px(34.))
+        .h(px(19.))
         .rounded_full()
         .bg(if active {
-            theme::moss()
+            theme::accent()
         } else {
-            theme::raised_active()
+            theme::surface_active()
         })
         .border_1()
-        .border_color(if active { theme::moss() } else { theme::line() })
+        .border_color(if active {
+            theme::accent()
+        } else {
+            theme::border()
+        })
         .flex()
         .items_center()
         .p(px(2.))
         .when(active, |el| el.justify_end())
         .when(!active, |el| el.justify_start())
-        .child(div().size(px(11.)).rounded_full().bg(if active {
-            theme::ink()
+        .child(div().size(px(13.)).rounded_full().bg(if active {
+            theme::bg()
         } else {
-            theme::text_faint()
+            theme::subtle()
         }))
 }
 
@@ -462,29 +484,29 @@ pub fn toggle_row(
         .id(id)
         .flex()
         .items_center()
-        .gap(px(14.))
-        .px(px(14.))
-        .py(px(11.))
+        .gap(px(16.))
+        .px(px(16.))
+        .py(px(12.))
         .cursor_pointer()
-        .hover(|s| s.bg(theme::raised_hover()))
+        .hover(|s| s.bg(theme::surface_hover()))
         .child(
             div()
                 .flex()
                 .flex_col()
                 .flex_1()
                 .min_w(px(0.))
-                .gap(px(2.))
+                .gap(px(3.))
                 .child(
                     div()
-                        .text_size(px(12.))
+                        .text_size(px(theme::TEXT_BODY + 0.5))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(theme::text())
                         .child(title.to_string()),
                 )
                 .child(
                     div()
-                        .text_size(px(10.5))
-                        .text_color(theme::text_faint())
+                        .text_size(px(theme::TEXT_SMALL))
+                        .text_color(theme::subtle())
                         .child(desc.to_string()),
                 ),
         )
@@ -497,9 +519,9 @@ pub fn progress(value: f32, color: Rgba) -> Div {
     let pct = value.clamp(0., 1.);
     div()
         .w_full()
-        .h(px(5.))
+        .h(px(6.))
         .rounded_full()
-        .bg(theme::ink().opacity(0.7))
+        .bg(theme::bg().opacity(0.7))
         .overflow_hidden()
         .child(
             div()
@@ -514,18 +536,19 @@ pub fn stat(value: impl Into<gpui::SharedString>, label: &str, color: Rgba) -> A
     div()
         .flex()
         .flex_col()
-        .gap(px(1.))
+        .gap(px(2.))
         .child(
             div()
-                .text_size(px(15.))
+                .text_size(px(theme::TEXT_TITLE))
+                .line_height(px(20.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(color)
                 .child(value.into()),
         )
         .child(
             div()
-                .text_size(px(9.5))
-                .text_color(theme::text_faint())
+                .text_size(px(theme::TEXT_MICRO + 0.5))
+                .text_color(theme::subtle())
                 .child(label.to_string()),
         )
         .into_any_element()
@@ -547,37 +570,103 @@ pub fn empty_state(
                 .flex()
                 .flex_col()
                 .items_center()
-                .gap(px(10.))
-                .w(px(360.))
+                .gap(px(12.))
+                .w(px(400.))
+                .p(px(28.))
+                .rounded(px(theme::R_LG))
+                .bg(theme::surface().opacity(0.55))
+                .border_1()
+                .border_color(theme::border_soft())
                 .child(
                     div()
                         .flex()
                         .items_center()
                         .justify_center()
-                        .size(px(46.))
+                        .size(px(54.))
                         .rounded_full()
-                        .bg(theme::raised())
+                        .bg(theme::surface())
                         .border_1()
-                        .border_color(theme::line())
-                        .child(icon_svg(icon_data, 20., theme::text_faint())),
+                        .border_color(theme::border())
+                        .child(icon_svg(icon_data, 22., theme::subtle())),
                 )
                 .child(
                     div()
-                        .text_size(px(13.))
+                        .text_size(px(theme::TEXT_TITLE - 2.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(theme::text())
                         .child(title.to_string()),
                 )
                 .child(
                     div()
-                        .text_size(px(11.))
-                        .text_color(theme::text_dim())
+                        .text_size(px(theme::TEXT_BODY))
+                        .text_color(theme::muted())
                         .text_align(gpui::TextAlign::Center)
                         .child(body.to_string()),
                 )
                 .when_some(action, |el, action| el.child(action)),
         )
         .into_any_element()
+}
+
+/// inline error box used by dialogs and screens.
+pub fn error_note(text: &str) -> AnyElement {
+    div()
+        .flex()
+        .items_start()
+        .gap(px(7.))
+        .px(px(10.))
+        .py(px(8.))
+        .rounded(px(theme::R_MD))
+        .bg(theme::danger_wash())
+        .border_1()
+        .border_color(theme::danger().opacity(0.28))
+        .child(div().flex_none().mt(px(1.)).child(icon_svg(
+            crate::icons::WARNING,
+            12.,
+            theme::danger(),
+        )))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.))
+                .text_size(px(theme::TEXT_SMALL))
+                .text_color(theme::danger())
+                .child(text.to_string()),
+        )
+        .into_any_element()
+}
+
+/// small activity indicator with a text label, for work that has no measurable
+/// progress yet (starting, syncing, contacting a remote).
+pub fn loading_strip(label: &str) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(2.))
+                .children((0..3).map(|i| {
+                    let alpha = match i {
+                        0 => 0.9,
+                        1 => 0.5,
+                        _ => 0.22,
+                    };
+                    div()
+                        .w(px(12.))
+                        .h(px(2.))
+                        .rounded_full()
+                        .bg(theme::accent().opacity(alpha))
+                })),
+        )
+        .child(
+            div()
+                .text_size(px(theme::TEXT_MICRO + 0.5))
+                .text_color(theme::subtle())
+                .child(label.to_string()),
+        )
 }
 
 #[derive(Clone, Copy)]
@@ -589,27 +678,27 @@ pub enum ControlKind {
 
 pub fn window_control(id: &'static str, kind: ControlKind) -> AnyElement {
     let hover_bg = match kind {
-        ControlKind::Close => theme::danger(),
-        _ => theme::raised_hover(),
+        ControlKind::Close => theme::danger_wash(),
+        _ => theme::surface_hover(),
     };
 
     let glyph: AnyElement = match kind {
         ControlKind::Min => div()
             .w(px(10.))
             .h(px(1.))
-            .bg(theme::text_dim())
+            .bg(theme::muted())
             .into_any_element(),
         ControlKind::Max => div()
             .w(px(9.))
             .h(px(9.))
             .border_1()
             .rounded(px(1.5))
-            .border_color(theme::text_dim())
+            .border_color(theme::muted())
             .into_any_element(),
         ControlKind::Close => svg()
             .data(crate::icons::X)
             .size(px(12.))
-            .text_color(theme::text_dim())
+            .text_color(theme::muted())
             .into_any_element(),
     };
 
@@ -618,9 +707,9 @@ pub fn window_control(id: &'static str, kind: ControlKind) -> AnyElement {
         .flex()
         .items_center()
         .justify_center()
-        .w(px(44.))
-        .h(px(28.))
-        .rounded(px(5.))
+        .w(px(46.))
+        .h(px(30.))
+        .rounded(px(theme::R_SM))
         .hover(move |s| s.bg(hover_bg))
         .window_control_area(match kind {
             ControlKind::Min => gpui::WindowControlArea::Min,

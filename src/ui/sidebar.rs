@@ -3,8 +3,8 @@
 use gpui::{AnyElement, Context, FontWeight, div, prelude::*, px};
 
 use crate::app::{LauncherApp, Nav};
+use crate::app_state::{AccountKind, DownloadState};
 use crate::icons;
-use crate::service::{AccountKind, DownloadState};
 use crate::theme;
 use crate::ui::widgets;
 
@@ -18,21 +18,22 @@ pub fn sidebar(app: &LauncherApp, cx: &mut Context<LauncherApp>) -> AnyElement {
         .justify_between()
         .bg(theme::panel())
         .border_r_1()
-        .border_color(theme::line_soft())
+        .border_color(theme::border_soft())
         .child(
             div()
                 .flex()
                 .flex_col()
-                .px(px(10.))
-                .pt(px(14.))
-                .gap(px(18.))
+                .px(px(12.))
+                .pt(px(16.))
+                .gap(px(20.))
                 .child(nav_group("LIBRARY", &Nav::LIBRARY, app, cx))
-                .child(nav_group("MANAGE", &Nav::MANAGE, app, cx)),
+                .child(nav_group("MANAGE", &Nav::MANAGE, app, cx))
+                .child(nav_group("SYSTEM", &Nav::SYSTEM, app, cx)),
         )
         .child(
             div()
-                .px(px(10.))
-                .pb(px(12.))
+                .px(px(12.))
+                .pb(px(14.))
                 .flex()
                 .flex_col()
                 .gap(px(8.))
@@ -51,11 +52,11 @@ fn nav_group(
     div()
         .flex()
         .flex_col()
-        .gap(px(4.))
+        .gap(px(3.))
         .child(
             div()
-                .px(px(8.))
-                .pb(px(4.))
+                .px(px(10.))
+                .pb(px(5.))
                 .child(widgets::section_label(title)),
         )
         .children(
@@ -85,14 +86,14 @@ fn badge_for(nav: Nav, app: &LauncherApp) -> Option<String> {
 fn nav_item(nav: Nav, app: &LauncherApp, cx: &mut Context<LauncherApp>) -> AnyElement {
     let active = app.nav == nav;
     let icon_color = if active {
-        theme::moss()
+        theme::accent()
     } else {
-        theme::text_faint()
+        theme::subtle()
     };
     let text_color = if active {
         theme::text()
     } else {
-        theme::text_dim()
+        theme::muted()
     };
     let badge = badge_for(nav, app);
     let badge_hot = matches!(nav, Nav::Downloads) && badge.is_some();
@@ -103,33 +104,33 @@ fn nav_item(nav: Nav, app: &LauncherApp, cx: &mut Context<LauncherApp>) -> AnyEl
         .flex()
         .items_center()
         .gap(px(10.))
-        .h(px(32.))
-        .px(px(9.))
-        .rounded(px(6.))
+        .h(px(34.))
+        .px(px(10.))
+        .rounded(px(theme::R_MD))
         .cursor_pointer()
         .bg(if active {
-            theme::raised_hover()
+            theme::surface_hover()
         } else {
             theme::panel()
         })
-        .text_size(px(12.))
+        .text_size(px(theme::TEXT_BODY))
         .font_weight(if active {
             FontWeight::MEDIUM
         } else {
             FontWeight::NORMAL
         })
         .text_color(text_color)
-        .hover(|s| s.bg(theme::raised_hover()).text_color(theme::text()))
+        .hover(|s| s.bg(theme::surface_hover()).text_color(theme::text()))
         .when(active, |el| {
             el.child(
                 div()
                     .absolute()
                     .left(px(0.))
-                    .top(px(8.))
+                    .top(px(9.))
                     .w(px(2.))
                     .h(px(16.))
                     .rounded_full()
-                    .bg(theme::moss()),
+                    .bg(theme::accent()),
             )
         })
         .child(widgets::icon_svg(nav.icon(), 16., icon_color))
@@ -140,27 +141,27 @@ fn nav_item(nav: Nav, app: &LauncherApp, cx: &mut Context<LauncherApp>) -> AnyEl
                     .flex()
                     .items_center()
                     .justify_center()
-                    .min_w(px(20.))
-                    .h(px(18.))
-                    .px(px(5.))
+                    .min_w(px(22.))
+                    .h(px(20.))
+                    .px(px(6.))
                     .rounded_full()
                     .bg(if badge_hot {
                         theme::gold_wash()
                     } else {
-                        theme::ink()
+                        theme::bg()
                     })
                     .border_1()
                     .border_color(if badge_hot {
-                        theme::gold().opacity(0.25)
+                        theme::warning().opacity(0.25)
                     } else {
-                        theme::line()
+                        theme::border()
                     })
-                    .text_size(px(9.5))
+                    .text_size(px(theme::TEXT_MICRO))
                     .font_family(theme::font_mono())
                     .text_color(if badge_hot {
-                        theme::gold()
+                        theme::warning()
                     } else {
-                        theme::text_dim()
+                        theme::muted()
                     })
                     .child(badge),
             )
@@ -185,32 +186,32 @@ fn account_card(app: &LauncherApp, cx: &mut Context<LauncherApp>) -> AnyElement 
         .id("account-card")
         .flex()
         .items_center()
-        .gap(px(8.))
-        .h(px(50.))
-        .px(px(8.))
-        .rounded(px(8.))
-        .bg(theme::raised())
+        .gap(px(9.))
+        .h(px(54.))
+        .px(px(9.))
+        .rounded(px(theme::R_MD + 2.))
+        .bg(theme::surface())
         .border_1()
-        .border_color(theme::line())
+        .border_color(theme::border())
         .cursor_pointer()
-        .hover(|s| s.bg(theme::raised_hover()).border_color(theme::white_12()))
+        .hover(|s| s.bg(theme::surface_hover()).border_color(theme::white_12()))
         .on_click(cx.listener(|this, _, _, cx| this.set_nav(Nav::Accounts, cx)))
         .child(
             div()
                 .flex_none()
-                .size(px(30.))
-                .rounded(px(7.))
+                .size(px(32.))
+                .rounded(px(theme::R_MD))
                 .overflow_hidden()
                 .bg(theme::moss_deep())
                 .border_1()
-                .border_color(theme::line())
+                .border_color(theme::border())
                 .child(
                     div()
                         .size_full()
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(widgets::icon_svg(icons::USER, 17., theme::moss())),
+                        .child(widgets::icon_svg(icons::USER, 17., theme::accent())),
                 ),
         )
         .child(
@@ -219,14 +220,15 @@ fn account_card(app: &LauncherApp, cx: &mut Context<LauncherApp>) -> AnyElement 
                 .flex_col()
                 .flex_1()
                 .min_w(px(0.))
+                .gap(px(1.))
                 .child(widgets::semibold(name, 12., theme::text()).truncate())
-                .child(widgets::label(detail, 10., theme::text_faint()).truncate()),
+                .child(widgets::label(detail, 10., theme::subtle()).truncate()),
         )
         .child(widgets::dot(
             if online {
-                theme::moss()
+                theme::success()
             } else {
-                theme::text_faint()
+                theme::subtle()
             },
             6.,
         ))

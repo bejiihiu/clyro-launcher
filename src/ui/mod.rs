@@ -2,6 +2,7 @@
 
 pub mod content;
 pub mod details;
+pub mod instance_panels;
 pub mod overlays;
 pub mod screens;
 pub mod sidebar;

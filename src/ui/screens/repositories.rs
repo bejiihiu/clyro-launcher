@@ -1,96 +1,129 @@
-//! repositories: every instance's git remote in one table.
+//! installations: every instance's install state in one table.
 
-use gpui::{AnyElement, Context, FontWeight, div, prelude::*, px};
+use gpui::{AnyElement, Context, FontWeight, div, prelude::*, px, rgba};
 
 use crate::app::{LauncherApp, Nav};
+use crate::app_state::Instance;
 use crate::icons;
-use crate::service::Instance;
 use crate::theme;
 use crate::ui::widgets;
 
 pub fn render(app: &LauncherApp, cx: &mut Context<LauncherApp>) -> AnyElement {
     let total = app.instances().len();
-    let behind = app.needs_sync();
-    let size: u32 = app.instances().iter().map(|i| i.size_mb).sum();
-    let commits: usize = app.instances().iter().map(|i| i.recent.len()).sum();
-
-    let mut rows: Vec<AnyElement> = Vec::with_capacity(total);
-    for (ix, inst) in app.instances().iter().enumerate() {
-        rows.push(repo_row(inst, ix, cx));
-    }
+    let attention = app.attention_count();
+    let running = app
+        .instances()
+        .iter()
+        .filter(|instance| instance.is_running())
+        .count();
 
     let head = div()
         .flex()
+        .flex_none()
         .items_center()
-        .gap(px(10.))
-        .h(px(26.))
-        .px(px(12.))
+        .gap(px(12.))
+        .h(px(30.))
+        .px(px(14.))
         .border_b_1()
-        .border_color(theme::line_soft())
-        .bg(theme::ink().opacity(0.25))
-        .text_size(px(9.))
+        .border_color(theme::border_soft())
+        .bg(theme::bg().opacity(0.25))
+        .text_size(px(theme::TEXT_MICRO))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(theme::text_faint())
-        .child(div().w(px(30.)).flex_none())
-        .child(div().flex_1().child("REPOSITORY"))
-        .child(div().w(px(96.)).child("BRANCH"))
-        .child(div().w(px(118.)).child("SYNC"))
-        .child(div().w(px(64.)).child("SIZE"))
+        .text_color(theme::subtle())
+        .child(div().w(px(32.)).flex_none())
+        .child(div().flex_1().child("INSTANCE"))
+        .child(div().w(px(110.)).child("VERSION"))
+        .child(div().w(px(118.)).child("STATE"))
+        .child(div().w(px(90.)).child("LAST PLAYED"))
         .child(div().w(px(168.)).child("ACTIONS"));
 
-    widgets::page("repositories-scroll")
+    let body: AnyElement = if total == 0 {
+        widgets::empty_state(
+            icons::FORK,
+            "Nothing installed yet",
+            "Every environment shows its Minecraft version, loader and install state here.",
+            Some(widgets::primary_button(
+                "repo-new-instance",
+                "New Instance",
+                Some(icons::PLUS),
+                app.loading(),
+                cx.listener(|this, _, _, cx| this.open_modal(cx)),
+            )),
+        )
+    } else {
+        widgets::list_panel()
+            .child(head)
+            .children(
+                app.instances()
+                    .iter()
+                    .enumerate()
+                    .map(|(ix, inst)| row(inst, ix, cx))
+                    .collect::<Vec<_>>(),
+            )
+            .into_any_element()
+    };
+
+    widgets::page("installations-scroll")
         .child(
             div()
                 .flex_none()
                 .flex()
                 .items_center()
-                .gap(px(30.))
-                .px(px(4.))
-                .child(widgets::stat(total.to_string(), "remotes", theme::text()))
+                .gap(px(32.))
+                .px(px(2.))
+                .child(widgets::stat(total.to_string(), "instances", theme::text()))
                 .child(widgets::stat(
-                    behind.to_string(),
-                    "need a fetch",
-                    if behind > 0 {
-                        theme::gold()
+                    attention.to_string(),
+                    "need attention",
+                    if attention > 0 {
+                        theme::warning()
                     } else {
-                        theme::moss()
+                        theme::success()
                     },
                 ))
                 .child(widgets::stat(
-                    commits.to_string(),
-                    "commits cached",
-                    theme::text_dim(),
-                ))
-                .child(widgets::stat(
-                    format!("{:.1} GB", size as f32 / 1024.),
-                    "on disk",
-                    theme::text_dim(),
+                    running.to_string(),
+                    "running",
+                    if running > 0 {
+                        theme::accent()
+                    } else {
+                        theme::muted()
+                    },
                 )),
         )
         .child(widgets::section(
-            "REMOTES",
+            "INSTALLATIONS",
             Some(format!("{total} tracked")),
         ))
-        .child(widgets::list_panel().child(head).children(rows))
+        .child(body)
         .into_any_element()
 }
 
-fn repo_row(inst: &Instance, index: usize, cx: &mut Context<LauncherApp>) -> AnyElement {
-    use crate::ui::screens::icon_tile;
-
+fn row(inst: &Instance, index: usize, cx: &mut Context<LauncherApp>) -> AnyElement {
     let voxel = icons::voxel_layers(inst.accent, inst.variant);
     let select_id = inst.id.clone();
     let open_id = inst.id.clone();
-    let fetch_id = inst.id.clone();
-    let needs = inst.sync.needs_attention();
+    let launch_id = inst.id.clone();
+    let needs = inst.health.needs_attention();
+    let tile_wash = rgba((inst.accent << 8) | 0x1e);
+    let running = inst.is_running();
 
     widgets::row(index)
-        .id(format!("repo-{}", inst.id))
+        .id(format!("installation-{}", inst.id))
         .cursor_pointer()
-        .hover(|s| s.bg(theme::raised_hover()))
+        .hover(|s| s.bg(theme::surface_hover()))
         .child(
-            icon_tile(icons::FORK, theme::text_faint(), 30.)
-                .child(widgets::voxel_icon(&voxel, 22.)),
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(32.))
+                .rounded(px(theme::R_MD))
+                .bg(tile_wash)
+                .border_1()
+                .border_color(theme::border_soft())
+                .child(widgets::voxel_icon(&voxel, 26.)),
         )
         .child(
             div()
@@ -98,9 +131,10 @@ fn repo_row(inst: &Instance, index: usize, cx: &mut Context<LauncherApp>) -> Any
                 .flex_col()
                 .flex_1()
                 .min_w(px(0.))
+                .gap(px(1.))
                 .child(
                     div()
-                        .text_size(px(12.))
+                        .text_size(px(theme::TEXT_BODY))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(theme::text())
                         .truncate()
@@ -108,33 +142,37 @@ fn repo_row(inst: &Instance, index: usize, cx: &mut Context<LauncherApp>) -> Any
                 )
                 .child(
                     div()
-                        .text_size(px(10.))
+                        .text_size(px(theme::TEXT_MICRO))
                         .font_family(theme::font_mono())
-                        .text_color(theme::text_faint())
+                        .text_color(theme::subtle())
                         .truncate()
-                        .child(inst.repo_short()),
+                        .child(inst.id.clone()),
                 ),
         )
         .child(
             div()
                 .flex()
-                .w(px(96.))
-                .child(widgets::branch_chip(&inst.branch)),
+                .w(px(110.))
+                .text_size(px(theme::TEXT_MICRO + 0.5))
+                .font_family(theme::font_mono())
+                .text_color(theme::muted())
+                .truncate()
+                .child(inst.loader_line()),
         )
         .child(
             div()
                 .flex()
                 .items_center()
                 .w(px(118.))
-                .child(widgets::sync_chip(inst.sync)),
+                .child(widgets::sync_chip(inst.health)),
         )
         .child(
             div()
-                .w(px(64.))
-                .text_size(px(10.))
-                .font_family(theme::font_mono())
-                .text_color(theme::text_faint())
-                .child(format!("{} MB", inst.size_mb)),
+                .w(px(90.))
+                .text_size(px(theme::TEXT_MICRO))
+                .text_color(theme::subtle())
+                .truncate()
+                .child(inst.last_played.clone()),
         )
         .child(
             div()
@@ -143,33 +181,37 @@ fn repo_row(inst: &Instance, index: usize, cx: &mut Context<LauncherApp>) -> Any
                 .items_center()
                 .justify_end()
                 .gap(px(6.))
-                .when(needs, |el| {
+                .when(needs || running, |el| {
                     el.child(widgets::small_action(
-                        format!("fetch-{}", fetch_id),
-                        "Fetch",
-                        Some(icons::SYNC),
-                        theme::gold(),
+                        format!("launch-{}", launch_id),
+                        if running { "Stop" } else { "Launch" },
+                        Some(if running { icons::PAUSE } else { icons::PLAY }),
+                        if running {
+                            theme::danger()
+                        } else {
+                            theme::accent()
+                        },
                         cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
-                            this.sync(fetch_id.clone(), window, cx);
+                            this.launch(launch_id.clone(), window, cx);
                         }),
                     ))
                 })
-                .when(!needs, |el| {
+                .when(!needs && !running, |el| {
                     el.child(widgets::chip(
-                        "Up to date",
-                        theme::moss(),
+                        "installed",
+                        theme::success(),
                         theme::moss_wash(),
                     ))
                 })
                 .child(widgets::small_action(
                     format!("open-{}", open_id),
-                    "Open",
-                    Some(icons::EXTERNAL),
-                    theme::text_faint(),
+                    "Folder",
+                    Some(icons::FOLDER),
+                    theme::subtle(),
                     cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
-                        this.open_repo(open_id.clone(), window, cx);
+                        this.open_folder(open_id.clone(), window, cx);
                     }),
                 )),
         )
